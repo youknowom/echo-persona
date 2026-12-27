@@ -1,0 +1,843 @@
+"use client";
+
+import { useState, useRef, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Phone,
+  PanelLeft,
+  PanelRight,
+  Mic,
+  Play,
+  Pause,
+  ArrowUp,
+  Plus,
+  Reply,
+  Smile,
+  X,
+  CheckCheck,
+  Brain,
+  ChevronDown,
+  BookmarkPlus,
+  FileAudio,
+  FileText,
+  Sparkles,
+  BookOpen,
+} from "lucide-react";
+import { useEchoStore } from "@/store/useEchoStore";
+import { PersonaAvatar } from "@/components/PersonaAvatar";
+import { ChatMessage } from "@/types/persona";
+import { voiceService } from "@/services/voiceService";
+import { cn } from "@/lib/utils";
+
+const QUICK_REACTIONS = ["❤️", "😂", "😮", "😢", "👍"];
+
+function parseDurationSeconds(dur: string): number {
+  const parts = dur.split(":");
+  if (parts.length !== 2) return 10;
+  return Math.max(2, Number(parts[0]) * 60 + Number(parts[1]));
+}
+
+function formatSeconds(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = Math.max(0, sec % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function VoiceNoteBubble({
+  duration,
+  waveform,
+  isUser,
+  accentColor,
+}: {
+  duration: string;
+  waveform: number[];
+  isUser: boolean;
+  accentColor: string;
+}) {
+  const totalSec = parseDurationSeconds(duration);
+  const [playing, setPlaying] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const setAvatarState = useEchoStore((s) => s.setAvatarState);
+
+  useEffect(() => {
+    if (!playing) return;
+    if (!isUser) setAvatarState("talking");
+
+    const interval = setInterval(() => {
+      setElapsed((prev) => {
+        if (prev + 1 >= totalSec) {
+          setPlaying(false);
+          if (!isUser) setAvatarState("idle");
+          return 0;
+        }
+        return prev + 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [playing, totalSec, isUser, setAvatarState]);
+
+  const progressRatio = playing ? elapsed / totalSec : 0;
+  const remainingSec = playing ? totalSec - elapsed : totalSec;
+
+  return (
+    <div className="flex min-w-[215px] items-center gap-2.5 py-0.5">
+      <button
+        type="button"
+        onClick={() => {
+          const next = !playing;
+          setPlaying(next);
+          if (!next && !isUser) setAvatarState("idle");
+        }}
+        aria-label={playing ? "Pause voice note" : "Play voice note"}
+        className={cn(
+          "flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-white",
+          isUser ? "bg-white text-[#141414]" : "text-white"
+        )}
+        style={!isUser ? { backgroundColor: accentColor } : undefined}
+      >
+        {playing ? (
+          <Pause className="h-3.5 w-3.5 fill-current" />
+        ) : (
+          <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
+        )}
+      </button>
+
+      <div className="flex flex-1 items-center gap-[2.5px]">
+        {waveform.map((height, idx) => {
+          const barProgress = idx / waveform.length;
+          const isPlayed = playing && barProgress <= progressRatio;
+          return (
+            <span
+              key={idx}
+              className={cn(
+                "w-[2.5px] rounded-full transition-colors duration-200",
+                isPlayed
+                  ? isUser
+                    ? "bg-white"
+                    : "bg-[#F5F2EF]"
+                  : isUser
+                  ? "bg-white/45"
+                  : "bg-[#A8A29E]/50"
+              )}
+              style={{ height: `${Math.max(22, height) * 0.24}px` }}
+            />
+          );
+        })}
+      </div>
+
+      <span className="w-8 text-right font-mono text-[11px] opacity-85">
+        {formatSeconds(remainingSec)}
+      </span>
+    </div>
+  );
+}
+
+export function ChatWorkspace() {
+  const personas = useEchoStore((s) => s.personas);
+  const activePersonaId = useEchoStore((s) => s.activePersonaId);
+  const avatarState = useEchoStore((s) => s.avatarState);
+  const isTyping = useEchoStore((s) => s.isTyping);
+  const personaPanelOpen = useEchoStore((s) => s.personaPanelOpen);
+  const inspectorOpen = useEchoStore((s) => s.inspectorOpen);
+  const pendingMemoryPrompt = useEchoStore((s) => s.pendingMemoryPrompt);
+
+  const togglePersonaPanel = useEchoStore((s) => s.togglePersonaPanel);
+  const toggleInspector = useEchoStore((s) => s.toggleInspector);
+  const setCallStatus = useEchoStore((s) => s.setCallStatus);
+  const setAvatarState = useEchoStore((s) => s.setAvatarState);
+  const sendMessage = useEchoStore((s) => s.sendMessage);
+  const reactToMessage = useEchoStore((s) => s.reactToMessage);
+  const confirmSavePendingMemory = useEchoStore(
+    (s) => s.confirmSavePendingMemory
+  );
+  const dismissPendingMemory = useEchoStore((s) => s.dismissPendingMemory);
+  const addFile = useEchoStore((s) => s.addFile);
+  const addToast = useEchoStore((s) => s.addToast);
+
+  const persona = personas.find((p) => p.id === activePersonaId) ?? personas[0];
+
+  const [input, setInput] = useState("");
+  const [replyingTo, setReplyingTo] = useState<ChatMessage["replyTo"] | null>(
+    null
+  );
+  const [activeReactionMsgId, setActiveReactionMsgId] = useState<string | null>(
+    null
+  );
+  const [expandedMemoryId, setExpandedMemoryId] = useState<string | null>(null);
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [persona.messages.length, isTyping]);
+
+  useEffect(() => {
+    if (!isRecording) {
+      setRecordSeconds(0);
+      return;
+    }
+    const timer = setInterval(() => setRecordSeconds((s) => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, [isRecording]);
+
+  useEffect(() => {
+    if (!textareaRef.current) return;
+    textareaRef.current.style.height = "auto";
+    textareaRef.current.style.height = `${Math.min(
+      textareaRef.current.scrollHeight,
+      120
+    )}px`;
+  }, [input]);
+
+  const handleSend = () => {
+    if (!input.trim()) return;
+    sendMessage(input.trim(), { replyTo: replyingTo ?? undefined });
+    setInput("");
+    setReplyingTo(null);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  const startRecording = () => {
+    setIsRecording(true);
+    setAvatarState("listening");
+  };
+
+  const cancelRecording = () => {
+    setIsRecording(false);
+    setAvatarState("idle");
+  };
+
+  const sendRecordedVoiceNote = () => {
+    const dur = formatSeconds(Math.max(1, recordSeconds));
+    setIsRecording(false);
+    setAvatarState("idle");
+    sendMessage("", {
+      asVoiceNote: true,
+      voiceDuration: dur,
+      voiceWaveform: voiceService.generateWaveform(16),
+      replyTo: replyingTo ?? undefined,
+    });
+    setReplyingTo(null);
+    addToast(`Voice note (${dur}) sent`);
+  };
+
+  return (
+    <main
+      className="relative flex h-full min-w-0 flex-1 flex-col bg-[#141414] text-[#F5F2EF]"
+      style={{
+        backgroundImage: `radial-gradient(ellipse 75% 45% at 50% 0%, ${persona.accentColor}12 0%, transparent 70%)`,
+      }}
+    >
+      {/* Header */}
+      <header className="flex items-center justify-between border-b border-white/[0.07] bg-[#141414]/95 px-4 py-3 backdrop-blur-md sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          {!personaPanelOpen && (
+            <button
+              type="button"
+              onClick={togglePersonaPanel}
+              aria-label="Open persona panel"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.07] bg-[#181818] text-[#A8A29E] transition hover:text-[#F5F2EF] focus-visible:outline-2 focus-visible:outline-white"
+            >
+              <PanelLeft className="h-4 w-4" />
+            </button>
+          )}
+
+          <PersonaAvatar persona={persona} state={avatarState} size="sm" />
+
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="truncate text-[15px] font-semibold text-[#F5F2EF]">
+                {persona.name}
+              </h1>
+              {persona.relationship === "memorial" ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-[#181818] px-2 py-0.5 text-[10px] font-medium text-[#A8A29E]">
+                  <BookOpen
+                    className="h-2.5 w-2.5"
+                    style={{ color: persona.accentColor }}
+                  />
+                  Memorial
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#22C55E]/15 px-2 py-0.5 text-[10px] font-medium text-[#4ADE80]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" />
+                  Connected
+                </span>
+              )}
+            </div>
+            <p className="truncate text-xs text-[#A8A29E]">
+              {isTyping
+                ? "thinking..."
+                : avatarState === "talking"
+                ? "speaking..."
+                : avatarState === "listening"
+                ? "listening..."
+                : persona.tagline}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCallStatus("active")}
+            aria-label={`Voice call ${persona.name}`}
+            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-white"
+            style={{ backgroundColor: persona.accentColor }}
+          >
+            <Phone className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Call</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleInspector}
+            aria-label="Toggle right inspector"
+            className={cn(
+              "flex h-9 w-9 items-center justify-center rounded-xl border transition focus-visible:outline-2 focus-visible:outline-white",
+              inspectorOpen
+                ? "border-white/15 bg-[#222225] text-[#F5F2EF]"
+                : "border-white/[0.07] bg-[#181818] text-[#A8A29E] hover:text-[#F5F2EF]"
+            )}
+          >
+            <PanelRight className="h-4 w-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* Thread (max-width 720px, clears floating composer) */}
+      <div
+        className="flex-1 overflow-y-auto px-4 pt-5 pb-8 sm:px-6"
+        onClick={() => {
+          setActiveReactionMsgId(null);
+          setAttachMenuOpen(false);
+        }}
+      >
+        <div className="mx-auto flex max-w-[720px] flex-col">
+          {persona.messages.length === 0 && (
+            <div className="my-16 flex flex-col items-center text-center">
+              <PersonaAvatar persona={persona} state="idle" size="md" />
+              <p className="mt-3 text-sm font-medium text-[#F5F2EF]">
+                Start talking with {persona.name}
+              </p>
+              <p className="mt-1 max-w-xs text-xs text-[#A8A29E]">
+                Send a message or record a voice note below.
+              </p>
+            </div>
+          )}
+
+          {persona.messages.map((msg, idx) => {
+            const isUser = msg.sender === "user";
+            const prevMsg = persona.messages[idx - 1];
+            const nextMsg = persona.messages[idx + 1];
+            const dateLabel = msg.dateGroup ?? "Today";
+            const showDatePill =
+              !prevMsg || (prevMsg.dateGroup ?? "Today") !== dateLabel;
+            const isFirstInGroup =
+              !prevMsg || prevMsg.sender !== msg.sender || showDatePill;
+            const isLastInGroup =
+              !nextMsg ||
+              nextMsg.sender !== msg.sender ||
+              (nextMsg.dateGroup ?? "Today") !== dateLabel;
+            const isLastOverall = idx === persona.messages.length - 1;
+
+            return (
+              <div key={msg.id} className="flex flex-col">
+                {showDatePill && (
+                  <div className="my-4 flex justify-center first:mt-0">
+                    <span className="rounded-full border border-white/[0.07] bg-[#181818] px-3 py-1 text-[11px] font-medium text-[#A8A29E]">
+                      {dateLabel}
+                    </span>
+                  </div>
+                )}
+
+                <div
+                  className={cn(
+                    "group relative flex flex-col",
+                    isUser ? "items-end" : "items-start",
+                    isFirstInGroup ? "mt-3" : "mt-1"
+                  )}
+                >
+                {/* Proactive Memory Pill (expands inline) */}
+                {msg.isProactive && msg.recalledMemory && (
+                  <div className="mb-1.5 ml-9 flex flex-col items-start">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setExpandedMemoryId(
+                          expandedMemoryId === msg.id ? null : msg.id
+                        );
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-[#181818] px-2.5 py-0.5 text-[11px] font-medium text-[#A8A29E] transition hover:border-white/15 hover:text-[#F5F2EF]"
+                    >
+                      <Brain
+                        className="h-3 w-3"
+                        style={{ color: persona.accentColor }}
+                      />
+                      <span>Recalled 1 memory</span>
+                      <ChevronDown
+                        className={cn(
+                          "h-3 w-3 transition-transform",
+                          expandedMemoryId === msg.id && "rotate-180"
+                        )}
+                      />
+                    </button>
+
+                    <AnimatePresence>
+                      {expandedMemoryId === msg.id && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0, marginTop: 0 }}
+                          animate={{ opacity: 1, height: "auto", marginTop: 6 }}
+                          exit={{ opacity: 0, height: 0, marginTop: 0 }}
+                          className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#161616] px-3.5 py-2.5 text-xs"
+                        >
+                          <p className="font-medium text-[#F5F2EF]">
+                            &ldquo;{msg.recalledMemory}&rdquo;
+                          </p>
+                          <p className="mt-1 text-[11px] text-[#A8A29E]">
+                            Source: {msg.recalledSource ?? "Memory Vault"}
+                          </p>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                )}
+
+                <div
+                  className={cn(
+                    "relative flex max-w-[85%] items-end gap-2 sm:max-w-[76%]",
+                    isUser ? "flex-row-reverse" : "flex-row"
+                  )}
+                >
+                  {/* Persona Avatar beside last message in incoming group */}
+                  {!isUser && (
+                    <div className="w-7 shrink-0">
+                      {isLastInGroup && (
+                        <PersonaAvatar
+                          persona={persona}
+                          state={isLastOverall ? avatarState : "idle"}
+                          size="xs"
+                          showPresence={false}
+                        />
+                      )}
+                    </div>
+                  )}
+
+                  {/* Message Bubble */}
+                  <div
+                    onDoubleClick={() => reactToMessage(msg.id, "❤️")}
+                    className={cn(
+                      "relative select-text px-4 py-2.5 text-[14.5px] leading-[1.5] shadow-md",
+                      isUser
+                        ? "text-white"
+                        : "border border-white/[0.07] bg-[#181818]/95 text-[#F5F2EF]",
+                      "rounded-[20px]",
+                      isUser && !isFirstInGroup && "rounded-tr-[6px]",
+                      isUser && !isLastInGroup && "rounded-br-[6px]",
+                      isUser && isLastInGroup && "rounded-br-[5px]",
+                      !isUser && !isFirstInGroup && "rounded-tl-[6px]",
+                      !isUser && !isLastInGroup && "rounded-bl-[6px]",
+                      !isUser && isLastInGroup && "rounded-bl-[5px]"
+                    )}
+                    style={
+                      isUser
+                        ? {
+                            background: `linear-gradient(135deg, ${persona.accentColor} 0%, ${persona.accentColor}CC 100%)`,
+                          }
+                        : undefined
+                    }
+                  >
+                    {msg.replyTo && (
+                      <div className="mb-1.5 rounded-xl border-l-2 border-white/50 bg-black/20 px-2.5 py-1 text-xs">
+                        <p className="font-semibold">
+                          {msg.replyTo.sender === "user" ? "You" : persona.name}
+                        </p>
+                        <p className="line-clamp-1 opacity-85">
+                          {msg.replyTo.text}
+                        </p>
+                      </div>
+                    )}
+
+                    {msg.voiceNote ? (
+                      <VoiceNoteBubble
+                        duration={msg.voiceNote.duration}
+                        waveform={msg.voiceNote.waveform}
+                        isUser={isUser}
+                        accentColor={persona.accentColor}
+                      />
+                    ) : (
+                      <p className="whitespace-pre-wrap">{msg.text}</p>
+                    )}
+
+                    {msg.reactions && msg.reactions.length > 0 && (
+                      <div
+                        className={cn(
+                          "absolute -bottom-2.5 flex items-center gap-0.5 rounded-full border border-white/[0.08] bg-[#222225] px-1.5 py-0.5 text-xs shadow-md",
+                          isUser ? "left-2" : "right-2"
+                        )}
+                      >
+                        {msg.reactions.map((r, i) => (
+                          <span key={i}>{r}</span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Hover Actions */}
+                  <div
+                    className={cn(
+                      "flex items-center gap-0.5 self-center opacity-0 transition-opacity group-hover:opacity-100",
+                      activeReactionMsgId === msg.id && "opacity-100"
+                    )}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveReactionMsgId(
+                          activeReactionMsgId === msg.id ? null : msg.id
+                        )
+                      }
+                      aria-label="React to message"
+                      className="rounded-full p-1.5 text-[#A8A29E] hover:bg-white/[0.06] hover:text-[#F5F2EF]"
+                    >
+                      <Smile className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setReplyingTo({
+                          id: msg.id,
+                          sender: msg.sender,
+                          text: msg.voiceNote ? "Voice note" : msg.text,
+                        })
+                      }
+                      aria-label="Reply to message"
+                      className="rounded-full p-1.5 text-[#A8A29E] hover:bg-white/[0.06] hover:text-[#F5F2EF]"
+                    >
+                      <Reply className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Tapback Picker */}
+                  <AnimatePresence>
+                    {activeReactionMsgId === msg.id && (
+                      <motion.div
+                        initial={{ opacity: 0, scale: 0.9, y: 4 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.9 }}
+                        onClick={(e) => e.stopPropagation()}
+                        className={cn(
+                          "absolute -top-11 z-20 flex items-center gap-1 rounded-full border border-white/10 bg-[#222225] px-2 py-1 shadow-xl",
+                          isUser ? "right-0" : "left-9"
+                        )}
+                      >
+                        {QUICK_REACTIONS.map((emoji) => (
+                          <button
+                            key={emoji}
+                            type="button"
+                            onClick={() => {
+                              reactToMessage(msg.id, emoji);
+                              setActiveReactionMsgId(null);
+                            }}
+                            className="rounded-full p-1 text-base transition hover:scale-125"
+                          >
+                            {emoji}
+                          </button>
+                        ))}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                <div
+                  className={cn(
+                    "mt-1 flex items-center gap-1.5 text-[10.5px] text-[#A8A29E] transition-opacity",
+                    isLastInGroup
+                      ? "opacity-80"
+                      : "opacity-0 group-hover:opacity-80",
+                    !isUser && "ml-9",
+                    msg.reactions && msg.reactions.length > 0 && "mt-3"
+                  )}
+                >
+                  <span>{msg.timestamp}</span>
+                  {isUser && isLastOverall && (
+                    <span
+                      className="inline-flex items-center gap-0.5"
+                      style={{ color: persona.accentColor }}
+                    >
+                      <CheckCheck className="h-3 w-3" />
+                      <span>Read</span>
+                    </span>
+                  )}
+                </div>
+                </div>
+              </div>
+            );
+          })}
+
+          {/* Typing Indicator */}
+          {isTyping && (
+            <div className="mt-4 flex items-end gap-2">
+              <PersonaAvatar
+                persona={persona}
+                state="thinking"
+                size="xs"
+                showPresence={false}
+              />
+              <div className="rounded-[20px] rounded-bl-[5px] border border-white/[0.07] bg-[#181818] px-4 py-3">
+                <div className="flex items-center gap-1">
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-[#A8A29E] [animation-delay:-0.3s]" />
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-[#A8A29E] [animation-delay:-0.15s]" />
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-[#A8A29E]" />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Dashed "Save this moment to memory?" Card */}
+          <AnimatePresence>
+            {pendingMemoryPrompt && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 4 }}
+                className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-white/15 bg-[#161616] px-4 py-3"
+              >
+                <div className="flex items-start gap-2.5">
+                  <div
+                    className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
+                    style={{
+                      backgroundColor: `${persona.accentColor}22`,
+                      color: persona.accentColor,
+                    }}
+                  >
+                    <BookmarkPlus className="h-3.5 w-3.5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-[#F5F2EF]">
+                      Save this moment to memory?
+                    </p>
+                    <p className="mt-0.5 line-clamp-1 text-xs text-[#A8A29E]">
+                      &ldquo;{pendingMemoryPrompt}&rdquo;
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={dismissPendingMemory}
+                    className="rounded-full px-3 py-1 text-xs font-medium text-[#A8A29E] transition hover:bg-white/[0.06] hover:text-[#F5F2EF]"
+                  >
+                    Not now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={confirmSavePendingMemory}
+                    className="rounded-full px-3.5 py-1 text-xs font-semibold text-white transition hover:opacity-90"
+                    style={{ backgroundColor: persona.accentColor }}
+                  >
+                    Save
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <div ref={endRef} />
+        </div>
+      </div>
+
+      {/* Floating Bottom Pill Composer */}
+      <div className="px-4 pb-5 pt-2 sm:px-6">
+        <div className="relative mx-auto max-w-[720px]">
+          {/* Attachment Popover */}
+          <AnimatePresence>
+            {attachMenuOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                className="absolute bottom-16 left-0 z-30 w-56 rounded-2xl border border-white/[0.08] bg-[#181818] p-1.5 shadow-2xl"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    addFile({
+                      id: `f-${Date.now()}`,
+                      name: "voice_clip_new.wav",
+                      type: "audio",
+                      size: "2.4 MB",
+                      uploadedAt: "Just now",
+                    });
+                    setAttachMenuOpen(false);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-[#F5F2EF] hover:bg-white/[0.06]"
+                >
+                  <FileAudio className="h-4 w-4 text-[#A8A29E]" />
+                  Upload Voice Sample
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    addFile({
+                      id: `f-${Date.now()}`,
+                      name: "chat_memories_export.txt",
+                      type: "chat_export",
+                      size: "1.1 MB",
+                      uploadedAt: "Just now",
+                    });
+                    setAttachMenuOpen(false);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-[#F5F2EF] hover:bg-white/[0.06]"
+                >
+                  <FileText className="h-4 w-4 text-[#A8A29E]" />
+                  Attach Chat Export
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttachMenuOpen(false);
+                    startRecording();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-[#F5F2EF] hover:bg-white/[0.06]"
+                >
+                  <Sparkles className="h-4 w-4 text-[#A8A29E]" />
+                  Record Voice Note
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Quoted Reply Bar */}
+          {replyingTo && (
+            <div className="mb-2 flex items-center justify-between rounded-2xl border border-white/[0.07] bg-[#181818] px-4 py-2 text-xs">
+              <div
+                className="min-w-0 border-l-2 pl-2.5"
+                style={{ borderColor: persona.accentColor }}
+              >
+                <p className="font-semibold text-[#F5F2EF]">
+                  Replying to{" "}
+                  {replyingTo.sender === "user" ? "yourself" : persona.name}
+                </p>
+                <p className="truncate text-[#A8A29E]">{replyingTo.text}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReplyingTo(null)}
+                aria-label="Cancel reply"
+                className="ml-2 rounded-full p-1 text-[#A8A29E] hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          {isRecording ? (
+            <div className="flex items-center justify-between gap-3 rounded-[26px] border border-white/[0.1] bg-[#181818] px-3 py-2 shadow-xl">
+              <button
+                type="button"
+                onClick={cancelRecording}
+                aria-label="Cancel voice recording"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-[#A8A29E] transition hover:bg-[#EF4444]/20 hover:text-[#FCA5A5]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+
+              <div className="flex flex-1 items-center gap-3 px-1">
+                <span className="flex items-center gap-1.5 font-mono text-xs text-[#F5F2EF]">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-[#EF4444]" />
+                  {formatSeconds(recordSeconds)}
+                </span>
+                <div className="flex flex-1 items-center justify-center gap-1">
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((bar) => (
+                    <motion.span
+                      key={bar}
+                      animate={{ height: [5, 18, 7, 20, 5] }}
+                      transition={{
+                        type: "tween",
+                        duration: 0.65,
+                        repeat: Infinity,
+                        delay: bar * 0.06,
+                      }}
+                      className="w-1 rounded-full"
+                      style={{ backgroundColor: persona.accentColor }}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={sendRecordedVoiceNote}
+                aria-label="Send voice note"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white transition hover:opacity-90 active:scale-95"
+                style={{ backgroundColor: persona.accentColor }}
+              >
+                <ArrowUp className="h-4 w-4 stroke-[2.5]" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-end gap-2 rounded-[26px] border border-white/[0.07] bg-[#181818] px-3 py-2 shadow-xl focus-within:border-white/15">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setAttachMenuOpen((o) => !o);
+                }}
+                aria-label="Attachment menu"
+                className="mb-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#A8A29E] transition hover:bg-white/[0.08] hover:text-[#F5F2EF] focus-visible:outline-2 focus-visible:outline-white"
+              >
+                <Plus className="h-5 w-5" />
+              </button>
+
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={`Message ${persona.name}…`}
+                aria-label={`Message ${persona.name}`}
+                className="max-h-[120px] flex-1 resize-none bg-transparent py-1.5 text-[14.5px] leading-snug text-[#F5F2EF] placeholder:text-[#A8A29E]/70 focus:outline-none"
+              />
+
+              {!input.trim() ? (
+                <button
+                  type="button"
+                  onClick={startRecording}
+                  aria-label="Record voice note"
+                  className="mb-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#A8A29E] transition hover:bg-white/[0.08] hover:text-[#F5F2EF] focus-visible:outline-2 focus-visible:outline-white"
+                >
+                  <Mic className="h-4 w-4" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleSend}
+                  aria-label="Send message"
+                  className="mb-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white transition hover:opacity-90 active:scale-95 focus-visible:outline-2 focus-visible:outline-white"
+                  style={{ backgroundColor: persona.accentColor }}
+                >
+                  <ArrowUp className="h-4 w-4 stroke-[2.5]" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}
