@@ -31,12 +31,16 @@ const TYPE_BADGE: Record<
 
 export function PersonaSidebar() {
   const personas = useEchoStore((s) => s.personas);
+  const personasLoading = useEchoStore((s) => s.personasLoading);
+  const personasError = useEchoStore((s) => s.personasError);
   const activePersonaId = useEchoStore((s) => s.activePersonaId);
   const personaPanelOpen = useEchoStore((s) => s.personaPanelOpen);
   const searchQuery = useEchoStore((s) => s.searchQuery);
   const searchFocused = useEchoStore((s) => s.searchFocused);
   const avatarState = useEchoStore((s) => s.avatarState);
 
+  const loadPersonas = useEchoStore((s) => s.loadPersonas);
+  const setStudioOpen = useEchoStore((s) => s.setStudioOpen);
   const setActivePersona = useEchoStore((s) => s.setActivePersona);
   const setPersonaPanelOpen = useEchoStore((s) => s.setPersonaPanelOpen);
   const setSearchQuery = useEchoStore((s) => s.setSearchQuery);
@@ -117,6 +121,58 @@ export function PersonaSidebar() {
 
       {/* Persona List (60px cards, 40px avatar) */}
       <div className="flex-1 space-y-0.5 overflow-y-auto px-2 py-1">
+        {personasLoading && personas.length === 0 && (
+          <div className="space-y-1.5 p-1">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="flex h-[60px] items-center gap-2.5 rounded-xl bg-white/[0.03] px-2.5"
+              >
+                <div className="h-10 w-10 animate-pulse rounded-full bg-white/[0.08]" />
+                <div className="flex-1 space-y-1.5">
+                  <div className="h-3 w-24 animate-pulse rounded bg-white/[0.08]" />
+                  <div className="h-2.5 w-36 animate-pulse rounded bg-white/[0.05]" />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {personasError && (
+          <div className="m-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-center text-[12px] text-red-200">
+            <p>{personasError}</p>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void loadPersonas()}
+              className="mt-2 h-7 text-[11.5px]"
+            >
+              Retry
+            </Button>
+          </div>
+        )}
+
+        {!personasLoading && !personasError && personas.length === 0 && (
+          <div className="flex flex-col items-center px-4 py-12 text-center">
+            <p className="text-[13px] font-medium text-[#F5F5F7]">
+              No personas yet
+            </p>
+            <p className="mt-1 text-[11.5px] text-[#F5F5F7]/50">
+              Create your first private companion to start chatting.
+            </p>
+            <Button
+              size="sm"
+              onClick={() => setStudioOpen(true)}
+              className="mt-3 text-white"
+              style={{
+                background: "linear-gradient(135deg, #8F3850 0%, #6E283C 100%)",
+              }}
+            >
+              Create your first persona
+            </Button>
+          </div>
+        )}
+
         {filtered.map((persona) => {
           const isActive = persona.id === activePersonaId;
           const badge = TYPE_BADGE[persona.relationship];
@@ -185,7 +241,7 @@ export function PersonaSidebar() {
           );
         })}
 
-        {filtered.length === 0 && (
+        {!personasLoading && personas.length > 0 && filtered.length === 0 && (
           <p className="px-3 py-8 text-center text-[12.5px] text-[#F5F5F7]/50">
             No personas match &ldquo;{searchQuery}&rdquo;
           </p>

@@ -4,7 +4,13 @@ import { fileURLToPath } from "node:url";
 import type { ChatPromptMessage } from "./providers.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PROMPTS_DIR = path.resolve(__dirname, "../../../prompts");
+const PROMPTS_DIR =
+  [
+    path.resolve(__dirname, "../../../prompts"),
+    path.resolve(__dirname, "../../../../prompts"),
+    path.resolve(process.cwd(), "prompts"),
+  ].find((candidate) => fs.existsSync(candidate)) ??
+  path.resolve(__dirname, "../../../prompts");
 
 export interface PromptPersonaContext {
   name: string;

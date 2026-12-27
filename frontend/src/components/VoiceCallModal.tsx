@@ -34,7 +34,9 @@ export function VoiceCallModal() {
   const personas = useEchoStore((s) => s.personas);
   const activePersonaId = useEchoStore((s) => s.activePersonaId);
   const callStatus = useEchoStore((s) => s.callStatus);
+  const activeCall = useEchoStore((s) => s.activeCall);
   const setCallStatus = useEchoStore((s) => s.setCallStatus);
+  const endVoiceCall = useEchoStore((s) => s.endVoiceCall);
   const addToast = useEchoStore((s) => s.addToast);
 
   const persona = personas.find((p) => p.id === activePersonaId) ?? personas[0];
@@ -67,6 +69,8 @@ export function VoiceCallModal() {
 
   const currentPhase = CYCLE_ORDER[cycleIndex];
   const avatarState: AvatarState = muted ? "idle" : currentPhase;
+
+  if (!persona) return null;
 
   return (
     <>
@@ -114,7 +118,9 @@ export function VoiceCallModal() {
               >
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#34C77B]" />
                 <span>
-                  {muted
+                  {activeCall?.provider === "mock"
+                    ? "Mock audio session (LiveKit pending)"
+                    : muted
                     ? "Muted"
                     : currentPhase === "talking"
                     ? "Speaking…"
@@ -187,7 +193,7 @@ export function VoiceCallModal() {
               </Button>
 
               <Button
-                onClick={() => setCallStatus("none")}
+                onClick={() => void endVoiceCall(seconds)}
                 aria-label="End voice call"
                 className="h-11 w-14 rounded-full bg-[#DC2626] text-white hover:bg-[#B91C1C]"
               >
@@ -239,7 +245,7 @@ export function VoiceCallModal() {
 
             <Button
               size="icon-circle"
-              onClick={() => setCallStatus("none")}
+              onClick={() => void endVoiceCall(seconds)}
               aria-label="End call"
               className="h-8 w-8 bg-[#DC2626] text-white hover:bg-[#B91C1C]"
             >

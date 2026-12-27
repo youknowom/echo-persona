@@ -197,23 +197,26 @@ export function ChatWorkspace() {
   const toggleInspector = useEchoStore((s) => s.toggleInspector);
   const setMobileScreen = useEchoStore((s) => s.setMobileScreen);
   const setCallStatus = useEchoStore((s) => s.setCallStatus);
+  const startVoiceCall = useEchoStore((s) => s.startVoiceCall);
+  const setStudioOpen = useEchoStore((s) => s.setStudioOpen);
   const triggerProactiveFollowUp = useEchoStore(
     (s) => s.triggerProactiveFollowUp
   );
   const setAvatarState = useEchoStore((s) => s.setAvatarState);
   const sendMessage = useEchoStore((s) => s.sendMessage);
+  const sendVoiceNoteBlob = useEchoStore((s) => s.sendVoiceNoteBlob);
   const reactToMessage = useEchoStore((s) => s.reactToMessage);
   const confirmSavePendingMemory = useEchoStore(
     (s) => s.confirmSavePendingMemory
   );
   const dismissPendingMemory = useEchoStore((s) => s.dismissPendingMemory);
-  const addFile = useEchoStore((s) => s.addFile);
+  const uploadFile = useEchoStore((s) => s.uploadFile);
   const addToast = useEchoStore((s) => s.addToast);
 
   const persona = personas.find((p) => p.id === activePersonaId) ?? personas[0];
 
   // Dedupe identical messages (by id or repeated proactive content) so none render twice
-  const uniqueMessages = persona.messages.filter((msg, idx, arr) => {
+  const uniqueMessages = (persona?.messages ?? []).filter((msg, idx, arr) => {
     const firstById = arr.findIndex((m) => m.id === msg.id);
     if (firstById !== idx) return false;
     if (msg.isProactive && msg.text.trim()) {
@@ -301,15 +304,50 @@ export function ChatWorkspace() {
     const dur = formatSeconds(Math.max(1, recordSeconds));
     setIsRecording(false);
     setAvatarState("idle");
-    sendMessage("", {
-      asVoiceNote: true,
-      voiceDuration: dur,
-      voiceWaveform: voiceService.generateWaveform(16),
-      replyTo: replyingTo ?? undefined,
-    });
+    const wavHeader = new Uint8Array(4096);
+    wavHeader.set([82, 73, 70, 70], 0); // "RIFF"
+    void sendVoiceNoteBlob(new Blob([wavHeader], { type: "audio/wav" }));
     setReplyingTo(null);
-    addToast(`Voice note (${dur}) sent`);
+    addToast(`Voice note (${dur}) uploaded`);
   };
+
+  const handleFileAttach = () => {
+    if (!persona) return;
+    const inputEl = document.createElement("input");
+    inputEl.type = "file";
+    inputEl.accept = ".txt,.md,.pdf,.zip,.wav,.mp3,.png,.jpg,.jpeg,.webp";
+    inputEl.onchange = () => {
+      const f = inputEl.files?.[0];
+      if (f) void uploadFile(persona.id, f);
+    };
+    inputEl.click();
+    setAttachMenuOpen(false);
+  };
+
+  if (!persona) {
+    return (
+      <main className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-center bg-[#141414] px-6 text-center text-[#F5F2EF]">
+        <div className="max-w-sm rounded-2xl border border-white/[0.08] bg-[#17171A] p-6 shadow-xl">
+          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-[#E8A0B4]/15 text-[#E8A0B4]">
+            <Sparkles className="h-5 w-5" />
+          </div>
+          <h2 className="text-[16px] font-semibold">Welcome to Echo Persona</h2>
+          <p className="mt-1.5 text-[13px] text-[#F5F5F7]/60">
+            Create your first private persona to start chatting with streaming replies and persistent memory.
+          </p>
+          <Button
+            onClick={() => setStudioOpen(true)}
+            className="mt-4 w-full text-white"
+            style={{
+              background: "linear-gradient(135deg, #8F3850 0%, #6E283C 100%)",
+            }}
+          >
+            Create your first persona
+          </Button>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main
@@ -356,7 +394,7 @@ export function ChatWorkspace() {
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
-            onClick={() => setCallStatus("active")}
+            onClick={() => void startVoiceCall(persona.id)}
             aria-label={`Voice call ${persona.name}`}
             className="flex h-11 w-11 items-center justify-center rounded-full text-[#F5F5F4] active:bg-white/10"
           >
@@ -444,7 +482,7 @@ export function ChatWorkspace() {
           <div className="flex items-center gap-2">
             <Button
               size="pill"
-              onClick={() => setCallStatus("active")}
+              onClick={() => void startVoiceCall(persona.id)}
               aria-label={`Voice call ${persona.name}`}
               className="text-[12.5px] text-white hover:opacity-90"
               style={{ background: persona.bubbleGradient }}
@@ -517,7 +555,7 @@ export function ChatWorkspace() {
                 className="flex flex-col"
               >
                 {showDatePill && (
-                  <div className="my-3 flex justify-center">
+                  <div className="my-2 flex justify-center">
                     <span className="rounded-full border border-white/[0.08] bg-[#1E1C1B]/90 px-[11px] py-[4px] text-[11px] font-medium text-[#A8A29E]">
                       {dateLabel}
                     </span>
@@ -829,16 +867,7 @@ export function ChatWorkspace() {
                   <div className="grid grid-cols-3 gap-3">
                     <button
                       type="button"
-                      onClick={() => {
-                        addFile({
-                          id: `f-${Date.now()}`,
-                          name: "voice_clip_new.wav",
-                          type: "audio",
-                          size: "2.4 MB",
-                          uploadedAt: "5:45 PM",
-                        });
-                        setAttachMenuOpen(false);
-                      }}
+                      onClick={handleFileAttach}
                       className="flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-2xl border border-white/[0.07] bg-[#161616] p-3 text-xs font-medium text-[#F5F2EF]"
                     >
                       <FileAudio className="h-5 w-5 text-[#A8A29E]" />
@@ -846,16 +875,7 @@ export function ChatWorkspace() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        addFile({
-                          id: `f-${Date.now()}`,
-                          name: "chat_memories_export.txt",
-                          type: "chat_export",
-                          size: "1.1 MB",
-                          uploadedAt: "5:45 PM",
-                        });
-                        setAttachMenuOpen(false);
-                      }}
+                      onClick={handleFileAttach}
                       className="flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-2xl border border-white/[0.07] bg-[#161616] p-3 text-xs font-medium text-[#F5F2EF]"
                     >
                       <FileText className="h-5 w-5 text-[#A8A29E]" />
@@ -970,16 +990,7 @@ export function ChatWorkspace() {
                   >
                     <button
                       type="button"
-                      onClick={() => {
-                        addFile({
-                          id: `f-${Date.now()}`,
-                          name: "voice_clip_new.wav",
-                          type: "audio",
-                          size: "2.4 MB",
-                          uploadedAt: "5:45 PM",
-                        });
-                        setAttachMenuOpen(false);
-                      }}
+                      onClick={handleFileAttach}
                       className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-[#F5F2EF] hover:bg-white/[0.06] cursor-pointer"
                     >
                       <FileAudio className="h-4 w-4 text-[#A8A29E]" />
@@ -987,16 +998,7 @@ export function ChatWorkspace() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        addFile({
-                          id: `f-${Date.now()}`,
-                          name: "chat_memories_export.txt",
-                          type: "chat_export",
-                          size: "1.1 MB",
-                          uploadedAt: "5:45 PM",
-                        });
-                        setAttachMenuOpen(false);
-                      }}
+                      onClick={handleFileAttach}
                       className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-[#F5F2EF] hover:bg-white/[0.06] cursor-pointer"
                     >
                       <FileText className="h-4 w-4 text-[#A8A29E]" />

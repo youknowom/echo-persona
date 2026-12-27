@@ -149,6 +149,8 @@ export function CreatePersonaModal() {
   const [voiceVerified, setVoiceVerified] = useState(false);
   const [consentChecked, setConsentChecked] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
 
   const selectedCard =
     TYPE_CARDS.find((c) => c.id === relationship) ?? TYPE_CARDS[0];
@@ -156,7 +158,7 @@ export function CreatePersonaModal() {
     AVATAR_PRESETS.find((p) => p.id === selectedPresetId) ?? AVATAR_PRESETS[0];
 
   const isNameValid = name.trim().length >= 2;
-  const isConsentSatisfied = voiceVerified && consentChecked;
+  const isConsentSatisfied = !voiceSampleAttached || (voiceVerified && consentChecked);
 
   const previewPersona: Persona = {
     id: "preview",
@@ -199,86 +201,41 @@ export function CreatePersonaModal() {
     }, 500);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
+    setServerError(null);
     if (!isNameValid || !isConsentSatisfied) return;
 
     const cleanName = name.trim();
     const cleanPhrase =
       catchphrase.trim() || "Batao, aaj din kaisa raha tumhara?";
-    const nowTime = new Date().toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-    });
 
-    const newPersona: Persona = {
-      id: `persona-${Date.now()}`,
+    setCreating(true);
+    const res = await createPersona({
       name: cleanName,
-      tagline: `${selectedCard.label} • Voice Cloned`,
       relationship,
-      accentColor: selectedCard.defaultAccent,
-      bubbleGradient: selectedCard.bubbleGradient,
       avatarUrl: selectedPreset.avatarUrl,
       appearance: selectedPreset.appearance,
-      unreadCount: 0,
-      voiceCloned: true,
-      voiceLabel: `${cleanName} (Cloned 30s sample)`,
-      voiceMinutesUsed: 0,
-      voiceMinutesLimit: 120,
-      consentVerifiedAt: "Dec 27, 2026",
-      proactiveEnabled: relationship !== "memorial",
       catchphrase: cleanPhrase,
-      skills: ["Active listening", "Remembering milestones", "Voice calls"],
       traits: { warmth, humor, curiosity },
-      memories: [
-        {
-          id: `m-${Date.now()}`,
-          content: `${cleanName}'s private archive created.`,
-          category: "event",
-          source: "Persona Studio",
-          createdAt: nowTime,
-          pinned: true,
-        },
-      ],
-      files: [
-        {
-          id: `f-${Date.now()}`,
-          name: `${cleanName.toLowerCase().replace(/\s+/g, "_")}_voice.wav`,
-          type: "audio",
-          size: "3.2 MB",
-          uploadedAt: nowTime,
-        },
-      ],
-      activities: [
-        {
-          id: `act-${Date.now()}`,
-          title: `Created ${cleanName}`,
-          subtitle: `${selectedCard.label} persona initialized`,
-          time: nowTime,
-          group: "Today",
-          done: true,
-        },
-      ],
-      messages: [
-        {
-          id: `msg-${Date.now()}`,
-          sender: "persona",
-          text: `${cleanPhrase} Main yahin hoon—kuch bhi share karna ho toh bolo.`,
-          timestamp: nowTime,
-          dateGroup: "Today",
-        },
-      ],
-    };
+      requestVoiceClone: voiceSampleAttached,
+      consentVerified: voiceVerified && consentChecked,
+    });
+    setCreating(false);
 
-    createPersona(newPersona);
+    if (!res.ok) {
+      setServerError(res.error ?? "Failed to create persona");
+      return;
+    }
+
     setName("");
     setCatchphrase("");
     setVoiceSampleAttached(false);
     setVoiceVerified(false);
     setConsentChecked(false);
     setSubmitted(false);
+    setServerError(null);
   };
 
   return (
@@ -578,23 +535,31 @@ export function CreatePersonaModal() {
             </div>
 
             {/* Sticky Footer CTA (40px tall, clickable to reveal inline errors) */}
-            <div className="flex shrink-0 items-center justify-end gap-2 border-t border-white/[0.08] bg-[#121216]/55 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
-              <Button
-                variant="ghost"
-                size="default"
-                onClick={() => setStudioOpen(false)}
-                className="h-10 rounded-full px-4 text-[13px] font-semibold text-[#F5F5F7]/70"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                size="lg"
-                className="rounded-full px-5 text-[13.5px] font-semibold text-white hover:opacity-95"
-                style={{ background: selectedCard.bubbleGradient }}
-              >
-                Create &amp; Open Chat
-              </Button>
+            <div className="flex shrink-0 flex-col gap-2 border-t border-white/[0.08] bg-[#121216]/55 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
+              {serverError && (
+                <p role="alert" className="text-[12px] text-[#FCA5A5]">
+                  {serverError}
+                </p>
+              )}
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  variant="ghost"
+                  size="default"
+                  onClick={() => setStudioOpen(false)}
+                  className="h-10 rounded-full px-4 text-[13px] font-semibold text-[#F5F5F7]/70"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={creating}
+                  size="lg"
+                  className="rounded-full px-5 text-[13.5px] font-semibold text-white hover:opacity-95"
+                  style={{ background: selectedCard.bubbleGradient }}
+                >
+                  {creating ? "Creating…" : "Create & Open Chat"}
+                </Button>
+              </div>
             </div>
         </form>
       </DialogContent>

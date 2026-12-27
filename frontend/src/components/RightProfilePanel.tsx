@@ -37,24 +37,33 @@ export function RightProfilePanel() {
 
   const setInspectorOpen = useEchoStore((s) => s.setInspectorOpen);
   const setInspectorTab = useEchoStore((s) => s.setInspectorTab);
-  const setCallStatus = useEchoStore((s) => s.setCallStatus);
+  const startVoiceCall = useEchoStore((s) => s.startVoiceCall);
   const addMemory = useEchoStore((s) => s.addMemory);
   const updateMemory = useEchoStore((s) => s.updateMemory);
   const togglePinMemory = useEchoStore((s) => s.togglePinMemory);
   const deleteMemory = useEchoStore((s) => s.deleteMemory);
   const toggleProactive = useEchoStore((s) => s.toggleProactive);
+  const voices = useEchoStore((s) => s.voices);
+  const uploadVoiceSample = useEchoStore((s) => s.uploadVoiceSample);
+  const verifyVoiceConsent = useEchoStore((s) => s.verifyVoiceConsent);
+  const createVoiceClone = useEchoStore((s) => s.createVoiceClone);
   const deleteClonedVoice = useEchoStore((s) => s.deleteClonedVoice);
-  const addFile = useEchoStore((s) => s.addFile);
+  const previewPersonaTts = useEchoStore((s) => s.previewPersonaTts);
+  const uploadFile = useEchoStore((s) => s.uploadFile);
+  const deleteFile = useEchoStore((s) => s.deleteFile);
   const addSkill = useEchoStore((s) => s.addSkill);
   const addToast = useEchoStore((s) => s.addToast);
 
   const persona = personas.find((p) => p.id === activePersonaId) ?? personas[0];
-  const isMemorial = persona.relationship === "memorial";
+  const isMemorial = persona?.relationship === "memorial";
+  const personaVoices = persona ? voices.filter((v) => v.personaId === persona.id) : [];
+  const latestVoice = personaVoices[0];
 
   const [newMemory, setNewMemory] = useState("");
   const [editingMemId, setEditingMemId] = useState<string | null>(null);
   const [editingMemText, setEditingMemText] = useState("");
   const [newSkill, setNewSkill] = useState("");
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<
     Record<string, boolean>
   >({});
@@ -98,30 +107,25 @@ export function RightProfilePanel() {
     setNewSkill("");
   };
 
-  const handleSimulatedUpload = () => {
-    const samples = [
-      "voice_note_sunday.wav",
-      "journal_archive.pdf",
-      "shared_photos_notes.md",
-    ];
-    const pick = samples[persona.files.length % samples.length];
-    const nowTime = new Date().toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-    });
-    addFile({
-      id: `f-${Date.now()}`,
-      name: pick,
-      type: pick.endsWith(".wav") ? "audio" : "document",
-      size: "1.6 MB",
-      uploadedAt: nowTime,
-    });
+  const handleRealFileUpload = () => {
+    if (!persona) return;
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".txt,.md,.pdf,.zip,.wav,.mp3,.png,.jpg,.jpeg,.webp";
+    input.onchange = () => {
+      const f = input.files?.[0];
+      if (f) void uploadFile(persona.id, f);
+    };
+    input.click();
   };
+
+  if (!persona) return null;
 
   const voicePct = Math.min(
     100,
-    Math.round((persona.voiceMinutesUsed / persona.voiceMinutesLimit) * 100)
+    Math.round(
+      (persona.voiceMinutesUsed / Math.max(1, persona.voiceMinutesLimit)) * 100
+    )
   );
 
   const todayActivities = persona.activities.filter((a) => a.group === "Today");
@@ -196,7 +200,7 @@ export function RightProfilePanel() {
           <div className="mt-3 flex w-full gap-1.5">
             <Button
               size="pill"
-              onClick={() => setCallStatus("active")}
+              onClick={() => void startVoiceCall(persona.id)}
               className="flex-1 text-[12.5px] font-semibold text-white hover:opacity-90"
               style={{ background: persona.bubbleGradient }}
             >
@@ -344,20 +348,83 @@ export function RightProfilePanel() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/[0.08] bg-[#1E1E22] p-4">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#1E1E22] p-4 space-y-2.5">
               <p className="text-[12px] font-medium uppercase tracking-wider text-[#F5F5F7]/50">
                 Consent Record
               </p>
-              <p className="mt-1 text-[14px] text-[#F5F5F7]">
-                {persona.consentVerifiedAt
+              <p className="text-[13px] text-[#F5F5F7]">
+                {latestVoice?.consentStatus === "verified"
+                  ? `Verified (${latestVoice.consentVerifiedAt ? new Date(latestVoice.consentVerifiedAt).toLocaleDateString() : "on file"})`
+                  : latestVoice?.consentStatus === "pending"
+                  ? "Pending verification — cloning blocked until verified"
+                  : persona.consentVerifiedAt
                   ? `Verified (${persona.consentVerifiedAt})`
                   : "No custom voice sample cloned"}
               </p>
-              {persona.voiceCloned && (
+
+              {voiceError && (
+                <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-[11.5px] text-red-300">
+                  {voiceError}
+                </p>
+              )}
+
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    setVoiceError(null);
+                    const wav = new Uint8Array(4096);
+                    wav.set([82, 73, 70, 70], 0);
+                    await uploadVoiceSample(persona.id, new Blob([wav], { type: "audio/wav" }), `${persona.name.toLowerCase()}_sample.wav`);
+                  }}
+                >
+                  Upload sample
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    setVoiceError(null);
+                    const res = await createVoiceClone(persona.id, latestVoice?.id, `${persona.name} Cloned`);
+                    if (!res.ok) setVoiceError(res.error || "Consent required before cloning");
+                  }}
+                >
+                  Create clone
+                </Button>
+                {latestVoice && latestVoice.consentStatus !== "verified" && (
+                  <Button
+                    size="sm"
+                    onClick={async () => {
+                      setVoiceError(null);
+                      await verifyVoiceConsent(
+                        persona.id,
+                        true,
+                        "I explicitly confirm permission for private voice cloning inside Echo Persona.",
+                        latestVoice.id
+                      );
+                    }}
+                    className="text-white"
+                    style={{ background: persona.bubbleGradient }}
+                  >
+                    Verify consent
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void previewPersonaTts(persona.id, persona.catchphrase || "Hello from Echo Persona")}
+                >
+                  TTS preview
+                </Button>
+              </div>
+
+              {(persona.voiceCloned || latestVoice) && (
                 <Button
                   variant="destructive"
-                  onClick={deleteClonedVoice}
-                  className="mt-3 w-full text-[13px]"
+                  size="sm"
+                  onClick={() => void deleteClonedVoice(latestVoice?.id)}
+                  className="mt-2 w-full text-[12px]"
                 >
                   Delete cloned voice
                 </Button>
@@ -517,7 +584,7 @@ export function RightProfilePanel() {
                 </p>
                 <button
                   type="button"
-                  onClick={handleSimulatedUpload}
+                  onClick={handleRealFileUpload}
                   className="inline-flex items-center gap-1 text-[13px] font-medium hover:underline cursor-pointer"
                   style={{ color: persona.accentColor }}
                 >
@@ -529,16 +596,24 @@ export function RightProfilePanel() {
                 {persona.files.map((file) => (
                   <div
                     key={file.id}
-                    className="flex items-center justify-between rounded-2xl border border-white/[0.08] bg-[#1E1E22] px-3.5 py-2.5"
+                    className="flex items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#1E1E22] px-3.5 py-2.5"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-[14px] font-medium text-[#F5F5F7]">
+                      <p className="truncate text-[13px] font-medium text-[#F5F5F7]">
                         {file.name}
                       </p>
-                      <p className="text-[12px] text-[#F5F5F7]/50">
+                      <p className="text-[11.5px] text-[#F5F5F7]/50">
                         {file.size} • {file.uploadedAt}
                       </p>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => void deleteFile(persona.id, file.id)}
+                      aria-label={`Delete ${file.name}`}
+                      className="rounded p-1 text-[#F5F5F7]/45 hover:text-[#EF4444] cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 ))}
               </div>

@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { useEchoStore } from "@/store/useEchoStore";
 import { SettingsSection } from "@/data/settingsMock";
+import { echoApi } from "@/lib/apiClient";
 import { PersonaAvatar } from "@/components/PersonaAvatar";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -106,36 +107,57 @@ export function SettingsModal() {
   const personas = useEchoStore((s) => s.personas);
   const activePersonaId = useEchoStore((s) => s.activePersonaId);
   const userSettings = useEchoStore((s) => s.userSettings);
+  const settingsLoading = useEchoStore((s) => s.settingsLoading);
+  const settingsError = useEchoStore((s) => s.settingsError);
+  const loadSettings = useEchoStore((s) => s.loadSettings);
+  const voices = useEchoStore((s) => s.voices);
+  const memoryOverview = useEchoStore((s) => s.memoryOverview);
 
-  const updateUserSettings = useEchoStore((s) => s.updateUserSettings);
+  const updateGeneralSettings = useEchoStore((s) => s.updateGeneralSettings);
+  const updateMemoryControls = useEchoStore((s) => s.updateMemoryControls);
+  const updateVoiceControls = useEchoStore((s) => s.updateVoiceControls);
+  const updateAppearance = useEchoStore((s) => s.updateAppearance);
+  const updateNotifications = useEchoStore((s) => s.updateNotifications);
+  const updatePrivacy = useEchoStore((s) => s.updatePrivacy);
   const setThemeAccentColor = useEchoStore((s) => s.setThemeAccentColor);
+  const checkoutPlan = useEchoStore((s) => s.checkoutPlan);
+  const cancelSubscription = useEchoStore((s) => s.cancelSubscription);
+  const exportUserData = useEchoStore((s) => s.exportUserData);
   const clearAllMemories = useEchoStore((s) => s.clearAllMemories);
-  const deleteVoiceForPersona = useEchoStore((s) => s.deleteVoiceForPersona);
+  const deleteClonedVoice = useEchoStore((s) => s.deleteClonedVoice);
+  const deleteUserAccount = useEchoStore((s) => s.deleteUserAccount);
+  const logout = useEchoStore((s) => s.logout);
   const setActivePersona = useEchoStore((s) => s.setActivePersona);
   const setInspectorTab = useEchoStore((s) => s.setInspectorTab);
   const setInspectorOpen = useEchoStore((s) => s.setInspectorOpen);
-  const resetDemoData = useEchoStore((s) => s.resetDemoData);
   const addToast = useEchoStore((s) => s.addToast);
 
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
 
   // Sub-interactions & dialogs
   const [editingProfile, setEditingProfile] = useState(false);
-  const [draftName, setDraftName] = useState(userSettings.profile.name);
-  const [draftEmail, setDraftEmail] = useState(userSettings.profile.email);
+  const [draftName, setDraftName] = useState(userSettings?.profile.name ?? "");
+  const [draftEmail, setDraftEmail] = useState(userSettings?.profile.email ?? "");
   const [showCancelSubDialog, setShowCancelSubDialog] = useState(false);
   const [showDeleteMemoriesDialog, setShowDeleteMemoriesDialog] =
     useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deleteMemoriesError, setDeleteMemoriesError] = useState<string | null>(null);
   const [showConsentWarningDialog, setShowConsentWarningDialog] =
     useState(false);
   const [showDeleteAccountDialog, setShowDeleteAccountDialog] = useState(false);
+  const [accountDeleteConfirmText, setAccountDeleteConfirmText] = useState("");
+  const [accountDeleteError, setAccountDeleteError] = useState<string | null>(null);
 
   const contentScrollRef = useRef<HTMLDivElement>(null);
 
   const activePersona =
     personas.find((p) => p.id === activePersonaId) ?? personas[0];
-  const accent = userSettings.appearance.accentColor || activePersona.accentColor;
+  const accent =
+    userSettings?.appearance.accentColor || activePersona?.accentColor || "#E8A0B4";
+  const previewBubbleGradient =
+    activePersona?.bubbleGradient ||
+    "linear-gradient(135deg, #C96F8A 0%, #9E4C66 100%)";
 
   useEffect(() => {
     if (contentScrollRef.current) {
@@ -149,44 +171,59 @@ export function SettingsModal() {
     }
   }, [settingsOpen]);
 
-  const handleExportJson = () => {
-    const payload = {
-      exportedAt: new Date().toISOString(),
-      profile: userSettings.profile,
-      personas: personas.map((p) => ({
-        name: p.name,
-        relationship: p.relationship,
-        memories: p.memories,
-      })),
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "echo-persona-archive.json";
-    a.click();
-    URL.revokeObjectURL(url);
-    addToast("Downloaded echo-persona-archive.json");
+  const handleExportJson = async () => {
+    await exportUserData();
   };
 
-  const totalMemories = personas.reduce((acc, p) => acc + p.memories.length, 0);
-  const memoryMetric = userSettings.billing.metrics.find(
+  const totalMemories =
+    memoryOverview?.totalMemories ??
+    personas.reduce((acc, p) => acc + p.memories.length, 0);
+  const memoryMetric = userSettings?.billing.metrics.find(
     (m) => m.id === "memory"
   );
-  const memorySizeLabel = memoryMetric
-    ? `${memoryMetric.used} ${memoryMetric.unit ?? "MB"}`
-    : "0 MB";
-  const enabledMemoryPersonas = personas.filter(
-    (p) => !userSettings.memoryControls.disabledPersonaIds.includes(p.id)
-  ).length;
-  const clonedVoices = personas.filter((p) => p.voiceCloned);
+  const memorySizeLabel = memoryOverview
+    ? `${memoryOverview.totalSizeMb} MB`
+    : memoryMetric
+      ? `${memoryMetric.used} ${memoryMetric.unit ?? "MB"}`
+      : "0 MB";
+  const enabledMemoryPersonas =
+    memoryOverview?.enabledPersonasCount ??
+    (userSettings
+      ? personas.filter(
+          (p) => !userSettings.memoryControls.disabledPersonaIds.includes(p.id)
+        ).length
+      : 0);
+  const clonedVoices = voices;
 
   const activeNavMeta =
     NAV_ITEMS.find((n) => n.id === section) ?? NAV_ITEMS[0];
 
   const renderSectionContent = () => {
+    if (!userSettings) {
+      if (settingsError) {
+        return (
+          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-white/[0.08] bg-[#1E1E22] p-8 text-center">
+            <p className="text-[13.5px] text-[#FCA5A5]">{settingsError}</p>
+            <Button
+              size="sm"
+              onClick={() => void loadSettings()}
+              className="rounded-xl px-4 text-xs font-semibold text-white"
+              style={{ backgroundColor: accent }}
+            >
+              Retry
+            </Button>
+          </div>
+        );
+      }
+      return (
+        <div className="space-y-3" aria-busy={settingsLoading}>
+          <div className="h-24 animate-pulse rounded-2xl border border-white/[0.06] bg-[#1E1E22]" />
+          <div className="h-36 animate-pulse rounded-2xl border border-white/[0.06] bg-[#1E1E22]" />
+          <div className="h-24 animate-pulse rounded-2xl border border-white/[0.06] bg-[#1E1E22]" />
+        </div>
+      );
+    }
+
     switch (section) {
       case "general":
         return (
@@ -234,18 +271,13 @@ export function SettingsModal() {
                     </Button>
                     <Button
                       size="sm"
-                      onClick={() => {
+                      onClick={async () => {
                         if (!draftName.trim()) return;
-                        updateUserSettings((prev) => ({
-                          ...prev,
-                          profile: {
-                            ...prev.profile,
-                            name: draftName.trim(),
-                            email: draftEmail.trim() || prev.profile.email,
-                          },
-                        }));
+                        await updateGeneralSettings({
+                          name: draftName.trim(),
+                          email: draftEmail.trim() || userSettings.profile.email,
+                        });
                         setEditingProfile(false);
-                        addToast("Profile updated");
                       }}
                       className="rounded-xl px-3.5 text-xs font-semibold text-white"
                       style={{ backgroundColor: accent }}
@@ -277,11 +309,7 @@ export function SettingsModal() {
                   <Select
                     value={userSettings.profile.language}
                     onValueChange={(val) => {
-                      updateUserSettings((prev) => ({
-                        ...prev,
-                        profile: { ...prev.profile, language: val },
-                      }));
-                      addToast(`Language set to ${val}`);
+                      void updateGeneralSettings({ language: val });
                     }}
                   >
                     <SelectTrigger
@@ -302,16 +330,11 @@ export function SettingsModal() {
                 <div className="flex min-h-[44px] items-center justify-between gap-3 px-3.5">
                   <span className="text-[13.5px]">Default persona</span>
                   <Select
-                    value={userSettings.profile.defaultPersonaId}
+                    value={userSettings.profile.defaultPersonaId || "none"}
                     onValueChange={(val) => {
-                      updateUserSettings((prev) => ({
-                        ...prev,
-                        profile: {
-                          ...prev.profile,
-                          defaultPersonaId: val,
-                        },
-                      }));
-                      addToast("Default startup persona updated");
+                      void updateGeneralSettings({
+                        defaultPersonaId: val === "none" ? null : val,
+                      });
                     }}
                   >
                     <SelectTrigger
@@ -321,6 +344,7 @@ export function SettingsModal() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="none">Last active</SelectItem>
                       {personas.map((p) => (
                         <SelectItem key={p.id} value={p.id}>
                           {p.name}
@@ -334,12 +358,9 @@ export function SettingsModal() {
                   <span className="text-[13.5px]">Timezone</span>
                   <Select
                     value={userSettings.profile.timezone}
-                    onValueChange={(val) =>
-                      updateUserSettings((prev) => ({
-                        ...prev,
-                        profile: { ...prev.profile, timezone: val },
-                      }))
-                    }
+                    onValueChange={(val) => {
+                      void updateGeneralSettings({ timezone: val });
+                    }}
                   >
                     <SelectTrigger
                       aria-label="Timezone"
@@ -382,7 +403,17 @@ export function SettingsModal() {
               </div>
               <button
                 type="button"
-                onClick={() => addToast("Signed out other sessions")}
+                onClick={async () => {
+                  try {
+                    await echoApi.revokeOtherSessions();
+                    addToast("Signed out of other devices", "success");
+                  } catch (err) {
+                    addToast(
+                      err instanceof Error ? err.message : "Could not revoke sessions",
+                      "error"
+                    );
+                  }
+                }}
                 className="flex min-h-[44px] w-full items-center justify-between px-4 text-left text-[13.5px] transition hover:bg-white/[0.04]"
               >
                 <span>Sign out of other devices</span>
@@ -416,21 +447,11 @@ export function SettingsModal() {
                 size="pill"
                 onClick={() => {
                   const nextPlan =
-                    userSettings.billing.planName === "Pro" ? "Free" : "Pro";
-                  updateUserSettings((prev) => ({
-                    ...prev,
-                    billing: {
-                      ...prev.billing,
-                      planName: nextPlan,
-                      priceLabel:
-                        nextPlan === "Pro" ? "$18 / month" : "$0 / month",
-                      subscriptionCancelled: false,
-                    },
-                  }));
-                  addToast(`Switched to ${nextPlan} plan`);
+                    userSettings.billing.planName === "Pro" ? "free" : "pro";
+                  void checkoutPlan(nextPlan);
                 }}
                 className="text-[12.5px] font-semibold text-white hover:opacity-90"
-                style={{ background: activePersona.bubbleGradient }}
+                style={{ background: previewBubbleGradient }}
               >
                 {userSettings.billing.planName === "Pro"
                   ? "Manage plan"
@@ -441,9 +462,16 @@ export function SettingsModal() {
             {/* Usage Card with 5px Progress Bars + Tabular Numbers */}
             <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#1E1E22] p-3.5">
               {userSettings.billing.metrics.map((m) => {
-                const pct = Math.min(100, Math.round((m.used / m.limit) * 100));
+                const pct =
+                  typeof m.percent === "number"
+                    ? m.percent
+                    : Math.min(100, Math.round((m.used / Math.max(1, m.limit)) * 100));
                 const barColor =
-                  pct >= 100 ? "#EF4444" : pct >= 80 ? "#F59E0B" : accent;
+                  m.thresholdStatus === "red" || pct >= 100
+                    ? "#EF4444"
+                    : m.thresholdStatus === "amber" || pct >= 80
+                      ? "#F59E0B"
+                      : accent;
                 return (
                   <div key={m.id} className="space-y-1">
                     <div className="flex items-baseline justify-between text-[12.5px]">
@@ -494,32 +522,55 @@ export function SettingsModal() {
 
             {/* Invoices List */}
             <div className="rounded-2xl border border-white/[0.08] bg-[#1E1E22] divide-y divide-white/[0.08]">
-              {userSettings.billing.invoices.map((inv) => (
-                <div
-                  key={inv.id}
-                  className="flex min-h-[48px] items-center justify-between px-4 text-[13px]"
-                >
-                  <span className="text-[#F5F5F7]/85">{inv.date}</span>
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono">{inv.amount}</span>
-                    <Badge
-                      variant={inv.status === "Paid" ? "success" : "destructive"}
-                    >
-                      {inv.status}
-                    </Badge>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        addToast(`Downloaded invoice for ${inv.date}`)
-                      }
-                      aria-label={`Download invoice ${inv.date}`}
-                      className="rounded-lg p-1.5 text-[#F5F5F7]/60 hover:bg-white/[0.06] hover:text-[#F5F5F7]"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+              {userSettings.billing.invoices.length === 0 ? (
+                <div className="p-4 text-center text-xs text-[#F5F5F7]/50">
+                  No invoices yet.
                 </div>
-              ))}
+              ) : (
+                userSettings.billing.invoices.map((inv) => (
+                  <div
+                    key={inv.id}
+                    className="flex min-h-[48px] items-center justify-between px-4 text-[13px]"
+                  >
+                    <span className="text-[#F5F5F7]/85">{inv.date}</span>
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono">{inv.amount}</span>
+                      <Badge
+                        variant={inv.status === "Paid" ? "success" : "destructive"}
+                      >
+                        {inv.status}
+                      </Badge>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const invoice = await echoApi.downloadInvoice(inv.id);
+                            const blob = new Blob([JSON.stringify(invoice, null, 2)], {
+                              type: "application/json",
+                            });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement("a");
+                            a.href = url;
+                            a.download = `invoice-${inv.id}.json`;
+                            a.click();
+                            URL.revokeObjectURL(url);
+                            addToast(`Downloaded invoice for ${inv.date}`, "success");
+                          } catch (err) {
+                            addToast(
+                              err instanceof Error ? err.message : "Download failed",
+                              "error"
+                            );
+                          }
+                        }}
+                        aria-label={`Download invoice ${inv.date}`}
+                        className="rounded-lg p-1.5 text-[#F5F5F7]/60 hover:bg-white/[0.06] hover:text-[#F5F5F7]"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
 
             {/* Cancel Subscription */}
@@ -594,20 +645,15 @@ export function SettingsModal() {
                         accent={accent}
                         label={`Enable memory for ${p.name}`}
                         onChange={(next) => {
-                          updateUserSettings((prev) => ({
-                            ...prev,
-                            memoryControls: {
-                              ...prev.memoryControls,
-                              disabledPersonaIds: next
-                                ? prev.memoryControls.disabledPersonaIds.filter(
-                                    (id) => id !== p.id
-                                  )
-                                : [
-                                    ...prev.memoryControls.disabledPersonaIds,
-                                    p.id,
-                                  ],
-                            },
-                          }));
+                          const disabledPersonaIds = next
+                            ? userSettings.memoryControls.disabledPersonaIds.filter(
+                                (id) => id !== p.id
+                              )
+                            : [
+                                ...userSettings.memoryControls.disabledPersonaIds,
+                                p.id,
+                              ];
+                          void updateMemoryControls({ disabledPersonaIds });
                         }}
                       />
                     </div>
@@ -643,15 +689,9 @@ export function SettingsModal() {
                   checked={userSettings.memoryControls.rememberNewConversations}
                   accent={accent}
                   label="Remember new conversations"
-                  onChange={(v) =>
-                    updateUserSettings((prev) => ({
-                      ...prev,
-                      memoryControls: {
-                        ...prev.memoryControls,
-                        rememberNewConversations: v,
-                      },
-                    }))
-                  }
+                  onChange={(v) => {
+                    void updateMemoryControls({ rememberNewConversations: v });
+                  }}
                 />
               </div>
 
@@ -666,15 +706,9 @@ export function SettingsModal() {
                   checked={userSettings.memoryControls.proactiveFollowUps}
                   accent={accent}
                   label="Proactive follow-ups"
-                  onChange={(v) =>
-                    updateUserSettings((prev) => ({
-                      ...prev,
-                      memoryControls: {
-                        ...prev.memoryControls,
-                        proactiveFollowUps: v,
-                      },
-                    }))
-                  }
+                  onChange={(v) => {
+                    void updateMemoryControls({ proactiveFollowUps: v });
+                  }}
                 />
               </div>
 
@@ -689,15 +723,9 @@ export function SettingsModal() {
                   checked={userSettings.memoryControls.crossPersonaMemory}
                   accent={accent}
                   label="Use memories across personas"
-                  onChange={(v) =>
-                    updateUserSettings((prev) => ({
-                      ...prev,
-                      memoryControls: {
-                        ...prev.memoryControls,
-                        crossPersonaMemory: v,
-                      },
-                    }))
-                  }
+                  onChange={(v) => {
+                    void updateMemoryControls({ crossPersonaMemory: v });
+                  }}
                 />
               </div>
             </div>
@@ -738,38 +766,37 @@ export function SettingsModal() {
                   No cloned voices in your archive yet.
                 </div>
               ) : (
-                clonedVoices.map((p) => (
+                clonedVoices.map((v) => (
                   <div
-                    key={p.id}
+                    key={v.id}
                     className="flex items-center justify-between gap-3 p-4"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="truncate text-[13.5px] font-medium">
-                          {p.voiceLabel}
+                          {v.voiceLabel || v.voiceName}
                         </p>
                         <span
                           className={cn(
                             "rounded-full px-2 py-0.5 text-xs",
-                            p.consentVerifiedAt
+                            v.consentStatus === "verified"
                               ? "bg-[#30D158]/15 text-[#30D158]"
                               : "bg-[#F59E0B]/15 text-[#FBBF24]"
                           )}
                         >
-                          {p.consentVerifiedAt ? "Verified" : "Pending"}
+                          {v.consentStatus === "verified" ? "Verified" : "Pending"}
                         </span>
                       </div>
                       <p className="mt-0.5 text-xs text-[#F5F5F7]/55">
-                        {p.name} • {p.consentVerifiedAt ?? "Awaiting consent"}
+                        {v.personaName} • {v.consentVerifiedAt ?? "Awaiting consent"}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => {
-                        deleteVoiceForPersona(p.id);
-                        addToast(`Removed cloned voice for ${p.name}`);
+                        void deleteClonedVoice(v.id);
                       }}
-                      aria-label={`Delete voice for ${p.name}`}
+                      aria-label={`Delete voice for ${v.personaName}`}
                       className="rounded-xl p-2 text-[#FCA5A5] hover:bg-[#EF4444]/10"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -796,10 +823,7 @@ export function SettingsModal() {
                   if (!next) {
                     setShowConsentWarningDialog(true);
                   } else {
-                    updateUserSettings((prev) => ({
-                      ...prev,
-                      voiceControls: { requireConsentCheck: true },
-                    }));
+                    void updateVoiceControls(true);
                   }
                 }}
               />
@@ -828,11 +852,7 @@ export function SettingsModal() {
                       key={m.id}
                       type="button"
                       onClick={() => {
-                        updateUserSettings((prev) => ({
-                          ...prev,
-                          appearance: { ...prev.appearance, mode: m.id },
-                        }));
-                        addToast(`Theme mode: ${m.label}`);
+                        void updateAppearance({ mode: m.id });
                       }}
                       className={cn(
                         "relative flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl text-[13px] font-medium transition",
@@ -875,8 +895,7 @@ export function SettingsModal() {
                       type="button"
                       aria-label={`Select accent ${swatch}`}
                       onClick={() => {
-                        setThemeAccentColor(swatch);
-                        addToast("Accent color updated");
+                        void setThemeAccentColor(swatch);
                       }}
                       className="flex flex-col items-center gap-1 cursor-pointer"
                     >
@@ -913,15 +932,9 @@ export function SettingsModal() {
                     <button
                       key={style}
                       type="button"
-                      onClick={() =>
-                        updateUserSettings((prev) => ({
-                          ...prev,
-                          appearance: {
-                            ...prev.appearance,
-                            bubbleStyle: style,
-                          },
-                        }))
-                      }
+                      onClick={() => {
+                        void updateAppearance({ bubbleStyle: style });
+                      }}
                       className={cn(
                         "rounded-2xl border p-3 text-left transition",
                         active
@@ -934,7 +947,7 @@ export function SettingsModal() {
                           "mb-2 h-6 w-20 px-2 text-[11px] leading-6 text-white",
                           style === "soft" ? "rounded-2xl" : "rounded-lg"
                         )}
-                        style={{ background: activePersona.bubbleGradient }}
+                        style={{ background: previewBubbleGradient }}
                       >
                         Hey!
                       </div>
@@ -984,12 +997,9 @@ export function SettingsModal() {
                   checked={userSettings.notifications[item.key]}
                   accent={accent}
                   label={item.title}
-                  onChange={(v) =>
-                    updateUserSettings((prev) => ({
-                      ...prev,
-                      notifications: { ...prev.notifications, [item.key]: v },
-                    }))
-                  }
+                  onChange={(v) => {
+                    void updateNotifications({ [item.key]: v });
+                  }}
                 />
               </div>
             ))}
@@ -1031,14 +1041,9 @@ export function SettingsModal() {
                 <span className="text-[13.5px]">Data retention</span>
                 <Select
                   value={userSettings.privacy.dataRetention}
-                  onValueChange={(val) =>
-                    updateUserSettings((prev) => ({
-                      ...prev,
-                      privacy: {
-                        dataRetention: val as "forever" | "1y" | "30d",
-                      },
-                    }))
-                  }
+                  onValueChange={(val) => {
+                    void updatePrivacy(val as "forever" | "1y" | "30d");
+                  }}
                 >
                   <SelectTrigger
                     aria-label="Data retention"
@@ -1199,9 +1204,9 @@ export function SettingsModal() {
             <div className="border-t border-white/[0.08] p-2">
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   setSettingsOpen(false);
-                  addToast("Logged out of local session");
+                  await logout();
                 }}
                 className="flex min-h-[38px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] text-[#FCA5A5] transition hover:bg-[#EF4444]/10 cursor-pointer"
               >
@@ -1265,7 +1270,8 @@ export function SettingsModal() {
             Cancel subscription?
           </DialogTitle>
           <DialogDescription className="mt-2 text-xs leading-relaxed text-[#F5F5F7]/65">
-            You will keep Pro access until {userSettings.billing.renewalDate}.
+            You will keep Pro access until{" "}
+            {userSettings?.billing.renewalDate ?? "the end of your billing cycle"}.
             Your personas and memories will not be deleted.
           </DialogDescription>
           <div className="mt-5 flex justify-end gap-2">
@@ -1279,13 +1285,9 @@ export function SettingsModal() {
             </Button>
             <Button
               size="sm"
-              onClick={() => {
-                updateUserSettings((prev) => ({
-                  ...prev,
-                  billing: { ...prev.billing, subscriptionCancelled: true },
-                }));
+              onClick={async () => {
+                await cancelSubscription();
                 setShowCancelSubDialog(false);
-                addToast("Subscription cancelled");
               }}
               className="rounded-xl bg-[#EF4444] text-xs font-semibold text-white hover:bg-[#EF4444]/90"
             >
@@ -1316,10 +1318,16 @@ export function SettingsModal() {
           <Input
             type="text"
             value={deleteConfirmText}
-            onChange={(e) => setDeleteConfirmText(e.target.value)}
+            onChange={(e) => {
+              setDeleteConfirmText(e.target.value);
+              setDeleteMemoriesError(null);
+            }}
             placeholder="Type DELETE"
             className="mt-3 h-9 bg-[#17171A] text-xs"
           />
+          {deleteMemoriesError && (
+            <p className="mt-2 text-xs text-[#FCA5A5]">{deleteMemoriesError}</p>
+          )}
           <div className="mt-5 flex justify-end gap-2">
             <Button
               variant="ghost"
@@ -1327,6 +1335,7 @@ export function SettingsModal() {
               onClick={() => {
                 setShowDeleteMemoriesDialog(false);
                 setDeleteConfirmText("");
+                setDeleteMemoriesError(null);
               }}
               className="text-xs text-[#F5F5F7]/75"
             >
@@ -1334,12 +1343,19 @@ export function SettingsModal() {
             </Button>
             <Button
               size="sm"
-              disabled={deleteConfirmText !== "DELETE"}
-              onClick={() => {
-                clearAllMemories();
+              onClick={async () => {
+                if (deleteConfirmText !== "DELETE") {
+                  setDeleteMemoriesError("Please type DELETE to confirm.");
+                  return;
+                }
+                const res = await clearAllMemories(deleteConfirmText);
+                if (!res.ok) {
+                  setDeleteMemoriesError(res.error || "Could not delete memories");
+                  return;
+                }
                 setShowDeleteMemoriesDialog(false);
                 setDeleteConfirmText("");
-                addToast("All memories deleted");
+                setDeleteMemoriesError(null);
               }}
               className="rounded-xl bg-[#EF4444] text-xs font-semibold text-white hover:bg-[#EF4444]/90"
             >
@@ -1376,11 +1392,8 @@ export function SettingsModal() {
             </Button>
             <Button
               size="sm"
-              onClick={() => {
-                updateUserSettings((prev) => ({
-                  ...prev,
-                  voiceControls: { requireConsentCheck: false },
-                }));
+              onClick={async () => {
+                await updateVoiceControls(false);
                 setShowConsentWarningDialog(false);
               }}
               className="rounded-xl bg-[#F59E0B] text-xs font-semibold text-[#101012] hover:bg-[#F59E0B]/90"
@@ -1393,7 +1406,13 @@ export function SettingsModal() {
 
       <Dialog
         open={showDeleteAccountDialog}
-        onOpenChange={setShowDeleteAccountDialog}
+        onOpenChange={(open) => {
+          setShowDeleteAccountDialog(open);
+          if (!open) {
+            setAccountDeleteConfirmText("");
+            setAccountDeleteError(null);
+          }
+        }}
       >
         <DialogContent
           showCloseButton={false}
@@ -1403,29 +1422,55 @@ export function SettingsModal() {
             Delete account?
           </DialogTitle>
           <DialogDescription className="mt-2 text-xs leading-relaxed text-[#F5F5F7]/65">
-            This resets your local Echo Persona archive and removes all custom
-            personas.
+            Type <strong>DELETE</strong> to permanently delete your account,
+            personas, memories, messages, and cloned voices.
           </DialogDescription>
+          <Input
+            type="text"
+            value={accountDeleteConfirmText}
+            onChange={(e) => {
+              setAccountDeleteConfirmText(e.target.value);
+              setAccountDeleteError(null);
+            }}
+            placeholder="Type DELETE"
+            className="mt-3 h-9 bg-[#17171A] text-xs"
+          />
+          {accountDeleteError && (
+            <p className="mt-2 text-xs text-[#FCA5A5]">{accountDeleteError}</p>
+          )}
           <div className="mt-5 flex justify-end gap-2">
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setShowDeleteAccountDialog(false)}
+              onClick={() => {
+                setShowDeleteAccountDialog(false);
+                setAccountDeleteConfirmText("");
+                setAccountDeleteError(null);
+              }}
               className="text-xs text-[#F5F5F7]/75"
             >
               Cancel
             </Button>
             <Button
               size="sm"
-              onClick={() => {
-                resetDemoData();
+              onClick={async () => {
+                if (accountDeleteConfirmText !== "DELETE") {
+                  setAccountDeleteError("Please type DELETE to confirm.");
+                  return;
+                }
+                const res = await deleteUserAccount(accountDeleteConfirmText);
+                if (!res.ok) {
+                  setAccountDeleteError(res.error || "Could not delete account");
+                  return;
+                }
                 setShowDeleteAccountDialog(false);
+                setAccountDeleteConfirmText("");
+                setAccountDeleteError(null);
                 setSettingsOpen(false);
-                addToast("Local archive reset");
               }}
               className="rounded-xl bg-[#EF4444] text-xs font-semibold text-white hover:bg-[#EF4444]/90"
             >
-              Delete
+              Delete account
             </Button>
           </div>
         </DialogContent>

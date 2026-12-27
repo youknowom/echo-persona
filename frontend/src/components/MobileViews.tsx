@@ -37,6 +37,7 @@ export function MobileBottomNav() {
 
   const activePersona =
     personas.find((p) => p.id === activePersonaId) ?? personas[0];
+  const accentColor = activePersona?.accentColor ?? "#E8A0B4";
 
   const items: {
     id: MobileScreen;
@@ -71,8 +72,8 @@ export function MobileBottomNav() {
             style={
               isActive
                 ? {
-                    backgroundColor: `${activePersona.accentColor}2E`,
-                    color: activePersona.accentColor,
+                    backgroundColor: `${accentColor}2E`,
+                    color: accentColor,
                   }
                 : undefined
             }
@@ -99,6 +100,7 @@ export function MobileChatList() {
 
   const activePersona =
     personas.find((p) => p.id === activePersonaId) ?? personas[0];
+  const accentColor = activePersona?.accentColor ?? "#E8A0B4";
 
   const filtered = personas.filter((p) => {
     const matchesFilter =
@@ -260,6 +262,7 @@ export function MobileMemoriesView() {
 
   const activePersona =
     personas.find((p) => p.id === activePersonaId) ?? personas[0];
+  const accentColor = activePersona?.accentColor ?? "#E8A0B4";
 
   return (
     <div className="flex h-full w-full flex-col bg-transparent pb-24 text-[#F5F2EF]">
@@ -403,9 +406,12 @@ export function MobileCallsView() {
 
 export function MobileProfileView() {
   const personas = useEchoStore((s) => s.personas);
+  const authUser = useEchoStore((s) => s.authUser);
+  const userSettings = useEchoStore((s) => s.userSettings);
   const setStudioOpen = useEchoStore((s) => s.setStudioOpen);
   const setSettingsOpen = useEchoStore((s) => s.setSettingsOpen);
 
+  const displayName = userSettings?.profile.name ?? authUser?.name ?? "User";
   const totalMemories = personas.reduce((acc, p) => acc + p.memories.length, 0);
   const totalMinutes = personas.reduce(
     (acc, p) => acc + p.voiceMinutesUsed,
@@ -422,10 +428,10 @@ export function MobileProfileView() {
       <div className="space-y-4 p-4">
         <div className="glass-card flex items-center gap-4 rounded-2xl p-4">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#242428] text-base font-semibold">
-            OM
+            {displayName.slice(0, 2).toUpperCase()}
           </div>
           <div>
-            <p className="text-base font-semibold">Om</p>
+            <p className="text-base font-semibold">{displayName}</p>
             <p className="text-xs text-[#A8A29E]">
               {personas.length} personas • {totalMemories} memories •{" "}
               {totalMinutes}m voice used

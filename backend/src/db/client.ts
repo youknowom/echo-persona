@@ -20,7 +20,13 @@ export interface DatabaseContext {
 }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATIONS_DIR = path.resolve(__dirname, "../../drizzle");
+const MIGRATIONS_DIR =
+  [
+    path.resolve(__dirname, "../../drizzle"),
+    path.resolve(__dirname, "../../../drizzle"),
+    path.resolve(process.cwd(), "drizzle"),
+  ].find((candidate) => fs.existsSync(candidate)) ??
+  path.resolve(__dirname, "../../drizzle");
 
 export async function createDatabase(
   env: Pick<EnvConfig, "DB_MODE" | "DATABASE_URL">

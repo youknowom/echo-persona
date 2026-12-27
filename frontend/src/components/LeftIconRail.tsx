@@ -54,8 +54,12 @@ export function LeftIconRail() {
 
   const [menuOpen, setMenuOpen] = useState(false);
 
+  const authUser = useEchoStore((s) => s.authUser);
   const activePersona =
     personas.find((p) => p.id === activePersonaId) ?? personas[0];
+  const accentColor = activePersona?.accentColor ?? "#E8A0B4";
+  const displayName = userSettings?.profile.name ?? authUser?.name ?? "Account";
+  const displayEmail = userSettings?.profile.email ?? authUser?.email ?? "";
   const hasUnreadFollowUp = personas.some((p) => p.unreadCount > 0);
 
   useEffect(() => {
@@ -126,8 +130,8 @@ export function LeftIconRail() {
                     style={
                       isActive
                         ? {
-                            backgroundColor: `${activePersona.accentColor}26`,
-                            color: activePersona.accentColor,
+                            backgroundColor: `${accentColor}26`,
+                            color: accentColor,
                           }
                         : undefined
                     }
@@ -136,7 +140,7 @@ export function LeftIconRail() {
                     {item.id === "followups" && hasUnreadFollowUp && (
                       <span
                         className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full ring-2 ring-[#101012]"
-                        style={{ backgroundColor: activePersona.accentColor }}
+                        style={{ backgroundColor: accentColor }}
                       />
                     )}
                   </button>
@@ -190,14 +194,14 @@ export function LeftIconRail() {
             {/* User Identity Header Row */}
             <div className="flex items-center gap-2.5 px-2.5 py-2">
               <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#323238] text-[11px] font-semibold text-[#F5F5F7]">
-                {userSettings.profile.name.slice(0, 2).toUpperCase()}
+                {displayName.slice(0, 2).toUpperCase()}
               </div>
               <div className="min-w-0">
                 <p className="truncate text-[13px] font-semibold text-[#F5F5F7]">
-                  {userSettings.profile.name}
+                  {displayName}
                 </p>
                 <p className="truncate text-[11px] text-[#F5F5F7]/50">
-                  {userSettings.profile.email}
+                  {displayEmail}
                 </p>
               </div>
             </div>
