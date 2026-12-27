@@ -5,35 +5,28 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   X,
   Phone,
+  MessageCircle,
+  Pencil,
   CheckCircle2,
   Pin,
   Trash2,
-  Pencil,
   Plus,
   Upload,
   Check,
   BookOpen,
-  ListTodo,
-  ShieldCheck,
-  Fingerprint,
-  FolderOpen,
   ChevronDown,
   ArrowLeft,
-  Video,
-  Brain,
 } from "lucide-react";
 import { useEchoStore, InspectorTab } from "@/store/useEchoStore";
 import { PersonaAvatar } from "@/components/PersonaAvatar";
-import { AvatarState, MemoryItem } from "@/types/persona";
+import { MemoryItem } from "@/types/persona";
 import { cn } from "@/lib/utils";
-
-const AVATAR_STATES: AvatarState[] = [
-  "idle",
-  "thinking",
-  "talking",
-  "listening",
-  "happy",
-];
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
 export function RightProfilePanel() {
   const personas = useEchoStore((s) => s.personas);
@@ -44,7 +37,6 @@ export function RightProfilePanel() {
 
   const setInspectorOpen = useEchoStore((s) => s.setInspectorOpen);
   const setInspectorTab = useEchoStore((s) => s.setInspectorTab);
-  const setAvatarState = useEchoStore((s) => s.setAvatarState);
   const setCallStatus = useEchoStore((s) => s.setCallStatus);
   const addMemory = useEchoStore((s) => s.addMemory);
   const updateMemory = useEchoStore((s) => s.updateMemory);
@@ -58,9 +50,6 @@ export function RightProfilePanel() {
 
   const persona = personas.find((p) => p.id === activePersonaId) ?? personas[0];
   const isMemorial = persona.relationship === "memorial";
-  const visibleAvatarStates = isMemorial
-    ? AVATAR_STATES.filter((s) => s !== "happy")
-    : AVATAR_STATES;
 
   const [newMemory, setNewMemory] = useState("");
   const [editingMemId, setEditingMemId] = useState<string | null>(null);
@@ -71,14 +60,12 @@ export function RightProfilePanel() {
   >({});
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Reset scroll to top on tab or persona switch
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = 0;
     }
   }, [inspectorTab, activePersonaId]);
 
-  // Esc key closes panel
   useEffect(() => {
     if (!inspectorOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -153,159 +140,115 @@ export function RightProfilePanel() {
     : "Connected";
 
   const panelBody = (
-    <div className="flex h-full w-full flex-col bg-[#17171A] text-[#F5F5F7]">
-      {/* Back arrow (mobile) & Close (X) top-right */}
-      <div className="flex items-center justify-between px-4 pt-3 pb-1 md:px-5 md:pt-4">
-        <button
-          type="button"
+    <div className="relative flex h-full w-full flex-col bg-[#17171A] text-[#F5F5F7] md:w-[332px]">
+      {/* Top Bar: Back arrow (mobile) + 32px circle Close X */}
+      <div className="flex shrink-0 items-center justify-between px-3.5 pt-3 pb-1 md:justify-end">
+        <Button
+          variant="secondary"
+          size="icon-circle"
           onClick={() => setInspectorOpen(false)}
           aria-label="Back to chat"
-          className="flex h-10 w-10 items-center justify-center rounded-full text-[#A8A29E] transition hover:bg-white/[0.06] hover:text-[#F5F5F7] md:hidden"
+          className="bg-[#242428] text-[#F5F5F7] hover:bg-[#2E2E34] md:hidden"
         >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <span className="hidden text-xs font-medium uppercase tracking-wider text-[#A8A29E] md:inline">
-          Contact Info
-        </span>
+          <ArrowLeft className="h-3.5 w-3.5" />
+        </Button>
 
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="icon-circle"
           onClick={() => setInspectorOpen(false)}
-          aria-label="Close contact info"
-          className="flex h-10 w-10 items-center justify-center rounded-full text-[#A8A29E] transition hover:bg-white/[0.06] hover:text-[#F5F5F7] focus-visible:outline-2 focus-visible:outline-white"
+          aria-label="Close profile panel"
+          className="bg-[#242428] text-[#F5F5F7]/80 hover:bg-[#2E2E34] hover:text-[#F5F5F7]"
         >
-          <X className="h-4 w-4" />
-        </button>
+          <X className="h-3.5 w-3.5" />
+        </Button>
       </div>
 
-      {/* Centred 140px Circular Living Avatar + Edit Pencil Badge */}
-      <div className="flex flex-col items-center px-5 pb-4 text-center">
-        <div className="relative inline-flex">
+      {/* Scrollable Inner Container */}
+      <div
+        ref={scrollRef}
+        className="flex-1 overflow-y-auto px-3.5 pb-8"
+      >
+        {/* Centred 96px Circular Living Avatar */}
+        <div className="flex flex-col items-center pt-0.5 pb-3.5 text-center">
           <PersonaAvatar persona={persona} state={avatarState} size="lg" />
-          <button
-            type="button"
-            onClick={() => setInspectorTab("voice")}
-            aria-label="Edit voice and profile"
-            title="Edit voice & profile"
-            className="absolute right-1 bottom-1 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-[#181818] bg-[#242428] text-[#F5F2EF] shadow-lg transition hover:bg-[#2E2E34] focus-visible:outline-2 focus-visible:outline-white"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
-        </div>
 
-        <h2 className="mt-3.5 text-xl font-semibold text-[#F5F2EF]">
-          {persona.name}
-        </h2>
+          <h2 className="mt-2.5 text-[18px] font-semibold tracking-[-0.02em] text-[#F5F5F7]">
+            {persona.name}
+          </h2>
 
-        {isMemorial ? (
-          <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#161616] px-2.5 py-0.5 text-xs font-medium text-[#A8A29E]">
-            <BookOpen
-              className="h-3 w-3"
-              style={{ color: persona.accentColor }}
-            />
-            {statusLabel}
-          </span>
-        ) : (
-          <span className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-[#4ADE80]">
-            <span className="h-2 w-2 rounded-full bg-[#22C55E]" />
-            {statusLabel}
-          </span>
-        )}
+          {isMemorial ? (
+            <span className="mt-0.5 inline-flex items-center gap-1.5 text-[12.5px] text-[#F5F5F7]/62">
+              <BookOpen
+                className="h-3 w-3"
+                style={{ color: persona.accentColor }}
+              />
+              {statusLabel}
+            </span>
+          ) : (
+            <span className="mt-0.5 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#34C77B]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#34C77B]" />
+              {statusLabel}
+            </span>
+          )}
 
-        {/* Action Row: Call / Video / Memory */}
-        <div className="mt-4 flex w-full gap-2">
-          <button
-            type="button"
-            onClick={() => setCallStatus("active")}
-            className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-white"
-            style={{ backgroundColor: persona.accentColor }}
-          >
-            <Phone className="h-3.5 w-3.5" />
-            Call
-          </button>
-          <button
-            type="button"
-            onClick={() => addToast("Video calls coming soon")}
-            className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/[0.07] bg-[#161616] text-xs font-medium text-[#F5F2EF] transition hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-white"
-          >
-            <Video className="h-3.5 w-3.5" />
-            Video
-          </button>
-          <button
-            type="button"
-            onClick={() => setInspectorTab("memory")}
-            className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/[0.07] bg-[#161616] text-xs font-medium text-[#F5F2EF] transition hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-white"
-          >
-            <Brain className="h-3.5 w-3.5" />
-            Memory
-          </button>
-        </div>
-
-        {/* Avatar States Preview */}
-        <div className="mt-3.5 w-full">
-          <div
-            className={cn(
-              "grid w-full rounded-full border border-white/[0.07] bg-[#141414] p-0.5",
-              isMemorial ? "grid-cols-4" : "grid-cols-5"
-            )}
-          >
-            {visibleAvatarStates.map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setAvatarState(st)}
-                className={cn(
-                  "rounded-full py-1 text-[10.5px] font-medium capitalize transition",
-                  avatarState === st
-                    ? "text-white shadow-xs"
-                    : "text-[#A8A29E] hover:text-[#F5F2EF]"
-                )}
-                style={
-                  avatarState === st
-                    ? { backgroundColor: persona.accentColor }
-                    : undefined
-                }
-              >
-                {st}
-              </button>
-            ))}
+          {/* Call / Message / Edit Pills (32px tall) */}
+          <div className="mt-3 flex w-full gap-1.5">
+            <Button
+              size="pill"
+              onClick={() => setCallStatus("active")}
+              className="flex-1 text-[12.5px] font-semibold text-white hover:opacity-90"
+              style={{ background: persona.bubbleGradient }}
+            >
+              <Phone className="h-3.5 w-3.5" />
+              Call
+            </Button>
+            <Button
+              variant="outline"
+              size="pill"
+              onClick={() => setInspectorOpen(false)}
+              className="flex-1 text-[12.5px] font-medium"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              Message
+            </Button>
+            <Button
+              variant="outline"
+              size="pill"
+              onClick={() => setInspectorTab("voice")}
+              className="flex-1 text-[12.5px] font-medium"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit
+            </Button>
           </div>
         </div>
 
-        {/* Segmented Tab Bar (4 tabs with icons + labels) */}
-        <div className="mt-3 flex w-full items-center justify-between gap-1 rounded-2xl border border-white/[0.07] bg-[#141414] p-1">
-          {[
-            { id: "activity" as InspectorTab, icon: ListTodo, label: "Activity" },
-            { id: "voice" as InspectorTab, icon: ShieldCheck, label: "Voice & Consent" },
-            { id: "memory" as InspectorTab, icon: Fingerprint, label: "Memory Vault" },
-            { id: "files" as InspectorTab, icon: FolderOpen, label: "Files & Skills" },
-          ].map((t) => {
-            const Icon = t.icon;
-            const active = inspectorTab === t.id;
-            return (
-              <button
+        <Tabs
+          value={inspectorTab}
+          onValueChange={(v) => setInspectorTab(v as InspectorTab)}
+          className="w-full"
+        >
+          {/* ONE Single Tab Row (all 4 labels fit cleanly inside 332px without clipping) */}
+          <TabsList className="mb-3.5 flex h-auto w-full items-center justify-between gap-0.5 rounded-full border border-white/[0.08] bg-[#141416] p-0.5">
+            {[
+              { id: "activity" as InspectorTab, label: "Activity" },
+              { id: "voice" as InspectorTab, label: "Voice & Consent" },
+              { id: "memory" as InspectorTab, label: "Memory Vault" },
+              { id: "files" as InspectorTab, label: "Files & Skills" },
+            ].map((t) => (
+              <TabsTrigger
                 key={t.id}
-                type="button"
-                onClick={() => setInspectorTab(t.id)}
-                className={cn(
-                  "flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-medium transition",
-                  active
-                    ? "bg-[#242428] text-[#F5F2EF] shadow-xs"
-                    : "text-[#A8A29E] hover:text-[#F5F2EF]"
-                )}
+                value={t.id}
+                className="whitespace-nowrap rounded-full px-1.5 py-1 text-[10.5px] font-medium data-[state=active]:bg-[#26262C] data-[state=active]:text-[#F5F5F7]"
               >
-                <Icon className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate leading-tight">{t.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+                {t.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
 
-      {/* Scrollable Tab Content */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 pb-6">
-        {inspectorTab === "activity" && (
-          <div className="space-y-4">
+          {/* Tab Content */}
+          <TabsContent value="activity" className="space-y-4">
             {[
               { label: "Today", items: todayActivities },
               { label: "Yesterday", items: yesterdayActivities },
@@ -322,12 +265,12 @@ export function RightProfilePanel() {
                         [group.label]: !prev[group.label],
                       }))
                     }
-                    className="mb-2 flex w-full items-center justify-between text-[11px] font-medium uppercase tracking-wider text-[#A8A29E] hover:text-[#F5F2EF]"
+                    className="mb-2 flex w-full items-center justify-between text-[12px] font-medium uppercase tracking-wider text-[#F5F5F7]/50 hover:text-[#F5F5F7] cursor-pointer"
                   >
                     <span>{group.label}</span>
                     <ChevronDown
                       className={cn(
-                        "h-3.5 w-3.5 transition-transform",
+                        "h-4 w-4 transition-transform",
                         isCollapsed && "-rotate-90"
                       )}
                     />
@@ -338,7 +281,7 @@ export function RightProfilePanel() {
                       {group.items.map((act) => (
                         <div
                           key={act.id}
-                          className="flex items-start gap-2.5 rounded-2xl border border-white/[0.07] bg-[#161616] p-3"
+                          className="flex items-start gap-2.5 rounded-2xl border border-white/[0.08] bg-[#1E1E22] p-3"
                         >
                           <CheckCircle2
                             className="mt-0.5 h-4 w-4 shrink-0"
@@ -346,14 +289,14 @@ export function RightProfilePanel() {
                           />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-baseline justify-between gap-2">
-                              <p className="text-xs font-medium text-[#F5F2EF]">
+                              <p className="text-[13px] font-semibold text-[#F5F5F7]">
                                 {act.title}
                               </p>
-                              <span className="shrink-0 text-[10px] text-[#A8A29E]">
+                              <span className="shrink-0 text-[12px] text-[#F5F5F7]/45">
                                 {act.time}
                               </span>
                             </div>
-                            <p className="mt-0.5 text-[11px] text-[#A8A29E]">
+                            <p className="mt-0.5 text-[13px] text-[#F5F5F7]/62">
                               {act.subtitle}
                             </p>
                           </div>
@@ -366,155 +309,129 @@ export function RightProfilePanel() {
             })}
 
             {todayActivities.length === 0 && yesterdayActivities.length === 0 && (
-              <p className="py-10 text-center text-xs text-[#A8A29E]">
+              <p className="py-10 text-center text-[13px] text-[#F5F5F7]/50">
                 No recent activity yet.
               </p>
             )}
-          </div>
-        )}
+          </TabsContent>
 
-        {inspectorTab === "voice" && (
-          <div className="space-y-3">
-            <div className="rounded-2xl border border-white/[0.07] bg-[#161616] p-3.5">
+          <TabsContent value="voice" className="space-y-3">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#1E1E22] p-4">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium uppercase tracking-wider text-[#A8A29E]">
+                <span className="text-[12px] font-medium uppercase tracking-wider text-[#F5F5F7]/50">
                   Clone Status
                 </span>
-                <span
-                  className={cn(
-                    "rounded-full px-2 py-0.5 text-[10px] font-medium",
-                    persona.voiceCloned
-                      ? "bg-[#22C55E]/15 text-[#4ADE80]"
-                      : "bg-white/[0.07] text-[#A8A29E]"
-                  )}
-                >
+                <Badge variant={persona.voiceCloned ? "success" : "secondary"}>
                   {persona.voiceCloned ? "Cloned Active" : "Studio Default"}
-                </span>
+                </Badge>
               </div>
-              <p className="mt-2 text-xs font-medium text-[#F5F2EF]">
+              <p className="mt-2 text-[14px] font-medium text-[#F5F5F7]">
                 {persona.voiceLabel}
               </p>
 
               <div className="mt-3">
-                <div className="flex justify-between text-[11px] text-[#A8A29E]">
+                <div className="flex justify-between text-[13px] text-[#F5F5F7]/62">
                   <span>Voice minutes</span>
-                  <span className="font-mono">
+                  <span className="font-mono tabular-nums">
                     {persona.voiceMinutesUsed} / {persona.voiceMinutesLimit}m
                   </span>
                 </div>
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
-                  <div
-                    className="h-full rounded-full transition-all"
-                    style={{
-                      width: `${voicePct}%`,
-                      backgroundColor: persona.accentColor,
-                    }}
-                  />
-                </div>
+                <Progress
+                  value={voicePct}
+                  className="mt-1.5"
+                  indicatorStyle={{ backgroundColor: persona.accentColor }}
+                />
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/[0.07] bg-[#161616] p-3.5">
-              <p className="text-[11px] font-medium uppercase tracking-wider text-[#A8A29E]">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#1E1E22] p-4">
+              <p className="text-[12px] font-medium uppercase tracking-wider text-[#F5F5F7]/50">
                 Consent Record
               </p>
-              <p className="mt-1 text-xs text-[#F5F2EF]">
+              <p className="mt-1 text-[14px] text-[#F5F5F7]">
                 {persona.consentVerifiedAt
                   ? `Verified (${persona.consentVerifiedAt})`
                   : "No custom voice sample cloned"}
               </p>
               {persona.voiceCloned && (
-                <button
-                  type="button"
+                <Button
+                  variant="destructive"
                   onClick={deleteClonedVoice}
-                  className="mt-3 w-full rounded-xl border border-[#EF4444]/30 bg-[#EF4444]/10 py-1.5 text-xs font-medium text-[#FCA5A5] transition hover:bg-[#EF4444]/20"
+                  className="mt-3 w-full text-[13px]"
                 >
                   Delete cloned voice
-                </button>
+                </Button>
               )}
             </div>
 
-            <div className="flex items-center justify-between rounded-2xl border border-white/[0.07] bg-[#161616] p-3.5">
-              <div>
-                <p className="text-xs font-medium text-[#F5F2EF]">
-                  Proactive Follow-ups
-                </p>
-                <p className="text-[11px] text-[#A8A29E]">
-                  Check in automatically
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={toggleProactive}
-                aria-label="Toggle proactive follow-ups"
-                className={cn(
-                  "relative h-5 w-9 rounded-full transition-colors",
-                  persona.proactiveEnabled ? "bg-[#22C55E]" : "bg-[#3A3A3C]"
-                )}
-              >
-                <span
-                  className={cn(
-                    "block h-4 w-4 translate-y-0.5 rounded-full bg-white transition-transform",
-                    persona.proactiveEnabled
-                      ? "translate-x-4.5"
-                      : "translate-x-0.5"
-                  )}
-                />
-              </button>
+            <div className="flex items-center justify-between rounded-2xl border border-white/[0.08] bg-[#1E1E22] p-4">
+            <div>
+              <p className="text-[13.5px] font-semibold text-[#F5F5F7]">
+                Proactive Follow-ups
+              </p>
+              <p className="text-[12px] text-[#F5F5F7]/60">
+                Check in automatically
+              </p>
             </div>
-          </div>
-        )}
+              <Switch
+                checked={persona.proactiveEnabled}
+                onCheckedChange={() => toggleProactive()}
+                accentColor="#34C77B"
+                aria-label="Toggle proactive follow-ups"
+              />
+            </div>
+          </TabsContent>
 
-        {inspectorTab === "memory" && (
-          <div className="space-y-3">
-            <form onSubmit={handleAddMemory} className="flex gap-1.5">
-              <input
+          <TabsContent value="memory" className="space-y-3">
+            <form onSubmit={handleAddMemory} className="flex gap-2">
+              <Input
                 type="text"
                 value={newMemory}
                 onChange={(e) => setNewMemory(e.target.value)}
-                placeholder="Teach a new memory..."
-                className="flex-1 rounded-xl border border-white/[0.07] bg-[#161616] px-3 py-2 text-xs text-[#F5F2EF] placeholder:text-[#A8A29E]/70 focus:border-white/20 focus:outline-none"
+                placeholder="Teach a new memory…"
+                className="flex-1 bg-[#1E1E22]"
               />
-              <button
+              <Button
                 type="submit"
+                size="icon"
                 aria-label="Save memory"
-                className="rounded-xl px-3 py-2 text-white transition hover:opacity-90"
-                style={{ backgroundColor: persona.accentColor }}
+                className="text-white hover:opacity-90"
+                style={{ background: persona.bubbleGradient }}
               >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
+                <Plus className="h-4 w-4" />
+              </Button>
             </form>
 
             <div className="space-y-2">
               {persona.memories.map((mem: MemoryItem) => (
                 <div
                   key={mem.id}
-                  className="group rounded-2xl border border-white/[0.07] bg-[#161616] p-3 text-xs"
+                  className="group rounded-2xl border border-white/[0.08] bg-[#1E1E22] p-3.5"
                 >
                   {editingMemId === mem.id ? (
                     <div className="flex gap-1.5">
-                      <input
+                      <Input
                         type="text"
                         value={editingMemText}
                         onChange={(e) => setEditingMemText(e.target.value)}
-                        className="flex-1 rounded-lg border border-white/15 bg-[#141414] px-2 py-1 text-xs text-[#F5F2EF] focus:outline-none"
+                        className="h-8 flex-1 rounded-lg border-white/15 bg-[#141416] px-2.5 text-[13px]"
                       />
-                      <button
-                        type="button"
+                      <Button
+                        size="sm"
                         onClick={() => handleSaveEdit(mem.id)}
                         aria-label="Confirm edit"
-                        className="rounded-lg bg-[#22C55E]/20 p-1 text-[#4ADE80]"
+                        className="h-8 w-8 bg-[#34C77B]/20 p-0 text-[#34C77B] hover:bg-[#34C77B]/30"
                       >
-                        <Check className="h-3.5 w-3.5" />
-                      </button>
+                        <Check className="h-4 w-4" />
+                      </Button>
                     </div>
                   ) : (
-                    <p className="leading-relaxed text-[#F5F2EF]">
+                    <p className="text-[14px] leading-relaxed text-[#F5F5F7]">
                       {mem.content}
                     </p>
                   )}
 
-                  <div className="mt-2 flex items-center justify-between text-[10.5px] text-[#A8A29E]">
+                  <div className="mt-2 flex items-center justify-between text-[12px] text-[#F5F5F7]/50">
                     <span>{mem.source}</span>
                     <div className="flex items-center gap-1">
                       <button
@@ -522,16 +439,16 @@ export function RightProfilePanel() {
                         onClick={() => togglePinMemory(mem.id)}
                         aria-label="Pin memory"
                         className={cn(
-                          "rounded p-1 transition",
+                          "rounded p-1 transition cursor-pointer",
                           mem.pinned
-                            ? "text-[#F5F2EF]"
+                            ? "text-[#F5F5F7]"
                             : "opacity-0 group-hover:opacity-100"
                         )}
                         style={
                           mem.pinned ? { color: persona.accentColor } : undefined
                         }
                       >
-                        <Pin className="h-3 w-3" />
+                        <Pin className="h-3.5 w-3.5" />
                       </button>
                       <button
                         type="button"
@@ -540,71 +457,71 @@ export function RightProfilePanel() {
                           setEditingMemText(mem.content);
                         }}
                         aria-label="Edit memory"
-                        className="rounded p-1 opacity-0 transition group-hover:opacity-100 hover:text-[#F5F2EF]"
+                        className="rounded p-1 opacity-0 transition group-hover:opacity-100 hover:text-[#F5F5F7] cursor-pointer"
                       >
-                        <Pencil className="h-3 w-3" />
+                        <Pencil className="h-3.5 w-3.5" />
                       </button>
                       <button
                         type="button"
                         onClick={() => deleteMemory(mem.id)}
                         aria-label="Delete memory"
-                        className="rounded p-1 opacity-0 transition group-hover:opacity-100 hover:text-[#EF4444]"
+                        className="rounded p-1 opacity-0 transition group-hover:opacity-100 hover:text-[#EF4444] cursor-pointer"
                       >
-                        <Trash2 className="h-3 w-3" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
-        )}
+          </TabsContent>
 
-        {inspectorTab === "files" && (
-          <div className="space-y-4">
+          <TabsContent value="files" className="space-y-4">
             <div>
-              <p className="mb-2 text-[11px] font-medium uppercase tracking-wider text-[#A8A29E]">
+              <p className="mb-2 text-[12px] font-medium uppercase tracking-wider text-[#F5F5F7]/50">
                 Skills &amp; Traits
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {persona.skills.map((skill) => (
-                  <span
+                  <Badge
                     key={skill}
-                    className="rounded-full border border-white/[0.07] bg-[#161616] px-2.5 py-1 text-[11px] text-[#F5F2EF]"
+                    variant="secondary"
+                    className="px-3 py-1 text-[13px] font-normal text-[#F5F5F7]"
                   >
                     {skill}
-                  </span>
+                  </Badge>
                 ))}
               </div>
-              <form onSubmit={handleAddSkill} className="mt-2 flex gap-1.5">
-                <input
+              <form onSubmit={handleAddSkill} className="mt-2.5 flex gap-2">
+                <Input
                   type="text"
                   value={newSkill}
                   onChange={(e) => setNewSkill(e.target.value)}
-                  placeholder="Add skill..."
-                  className="flex-1 rounded-xl border border-white/[0.07] bg-[#161616] px-2.5 py-1.5 text-xs text-[#F5F2EF] placeholder:text-[#A8A29E]/70 focus:outline-none"
+                  placeholder="Add skill…"
+                  className="flex-1 bg-[#1E1E22] text-[13px]"
                 />
-                <button
+                <Button
                   type="submit"
-                  className="rounded-xl border border-white/[0.07] bg-[#222225] px-2.5 py-1.5 text-xs text-[#F5F2EF] hover:bg-[#2A2A2E]"
+                  variant="secondary"
+                  className="px-3.5 text-[13px] font-semibold"
                 >
                   Add
-                </button>
+                </Button>
               </form>
             </div>
 
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-[#A8A29E]">
+                <p className="text-[12px] font-medium uppercase tracking-wider text-[#F5F5F7]/50">
                   Uploaded Files ({persona.files.length})
                 </p>
                 <button
                   type="button"
                   onClick={handleSimulatedUpload}
-                  className="inline-flex items-center gap-1 text-[11px] font-medium hover:underline"
+                  className="inline-flex items-center gap-1 text-[13px] font-medium hover:underline cursor-pointer"
                   style={{ color: persona.accentColor }}
                 >
-                  <Upload className="h-3 w-3" />
+                  <Upload className="h-3.5 w-3.5" />
                   Upload
                 </button>
               </div>
@@ -612,13 +529,13 @@ export function RightProfilePanel() {
                 {persona.files.map((file) => (
                   <div
                     key={file.id}
-                    className="flex items-center justify-between rounded-2xl border border-white/[0.07] bg-[#161616] px-3 py-2.5"
+                    className="flex items-center justify-between rounded-2xl border border-white/[0.08] bg-[#1E1E22] px-3.5 py-2.5"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-medium text-[#F5F2EF]">
+                      <p className="truncate text-[14px] font-medium text-[#F5F5F7]">
                         {file.name}
                       </p>
-                      <p className="text-[10.5px] text-[#A8A29E]">
+                      <p className="text-[12px] text-[#F5F5F7]/50">
                         {file.size} • {file.uploadedAt}
                       </p>
                     </div>
@@ -626,37 +543,54 @@ export function RightProfilePanel() {
                 ))}
               </div>
             </div>
-          </div>
-        )}
+          </TabsContent>
+        </Tabs>
       </div>
+
+      {/* Subtle Bottom Fade */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#17171A] to-transparent" />
     </div>
   );
 
   return (
     <>
-      {/* Desktop & Tablet (>=768px): WhatsApp-style Centered Contact Info Overlay (never squeezes chat) */}
+      {/* Desktop (>=1024px): Right-Side Panel 332px, 240ms ease-out slide */}
+      <AnimatePresence initial={false}>
+        {inspectorOpen && (
+          <motion.aside
+            key="desktop-profile-panel"
+            initial={{ width: 0, opacity: 0 }}
+            animate={{ width: 332, opacity: 1 }}
+            exit={{ width: 0, opacity: 0 }}
+            transition={{ duration: 0.24, ease: [0.32, 0.72, 0, 1] }}
+            className="hidden h-full shrink-0 overflow-hidden border-l border-white/[0.08] lg:block"
+          >
+            {panelBody}
+          </motion.aside>
+        )}
+      </AnimatePresence>
+
+      {/* Tablet (768-1023px): Right Drawer Overlay */}
       <AnimatePresence>
         {inspectorOpen && (
-          <div className="fixed inset-0 z-50 hidden items-center justify-center p-6 md:flex">
+          <div className="fixed inset-0 z-50 hidden justify-end md:flex lg:hidden">
             <motion.div
-              key="contact-info-backdrop"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
               onClick={() => setInspectorOpen(false)}
-              className="fixed inset-0 bg-black/65 backdrop-blur-sm"
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs"
             />
-            <motion.div
-              key="contact-info-modal"
-              initial={{ opacity: 0, scale: 0.96, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 12 }}
-              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="relative z-10 flex h-[86dvh] max-h-[780px] w-full max-w-[500px] flex-col overflow-hidden rounded-3xl border border-white/[0.08] bg-[#17171A] shadow-[0_12px_40px_rgba(0,0,0,0.55)]"
+            <motion.aside
+              key="tablet-profile-panel"
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ duration: 0.24, ease: [0.32, 0.72, 0, 1] }}
+              className="relative z-10 h-full w-[332px] border-l border-white/[0.08] bg-[#17171A] shadow-2xl"
             >
               {panelBody}
-            </motion.div>
+            </motion.aside>
           </div>
         )}
       </AnimatePresence>
@@ -669,7 +603,7 @@ export function RightProfilePanel() {
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.24, ease: [0.32, 0.72, 0, 1] }}
             className="fixed inset-0 z-50 h-[100dvh] w-full bg-[#17171A] md:hidden"
           >
             {panelBody}

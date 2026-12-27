@@ -13,6 +13,7 @@ import {
 import { SEED_PERSONAS } from "@/data/seedPersonas";
 import {
   INITIAL_USER_SETTINGS,
+  SettingsSection,
   UserSettingsState,
 } from "@/data/settingsMock";
 import { chatService } from "@/services/chatService";
@@ -47,6 +48,7 @@ interface EchoStoreState {
   inspectorOpen: boolean;
   studioOpen: boolean;
   settingsOpen: boolean;
+  settingsSection: SettingsSection;
   shortcutsOpen: boolean;
   callStatus: "none" | "active" | "minimized";
   searchQuery: string;
@@ -70,7 +72,8 @@ interface EchoStoreState {
   toggleInspector: () => void;
   setInspectorOpen: (open: boolean) => void;
   setStudioOpen: (open: boolean) => void;
-  setSettingsOpen: (open: boolean) => void;
+  setSettingsOpen: (open: boolean, section?: SettingsSection) => void;
+  setSettingsSection: (section: SettingsSection) => void;
   setShortcutsOpen: (open: boolean) => void;
   setCallStatus: (status: "none" | "active" | "minimized") => void;
   setSearchQuery: (q: string) => void;
@@ -127,6 +130,7 @@ export const useEchoStore = create<EchoStoreState>()(
       inspectorOpen: false,
       studioOpen: false,
       settingsOpen: false,
+      settingsSection: "general",
       shortcutsOpen: false,
       callStatus: "none",
       searchQuery: "",
@@ -172,17 +176,39 @@ export const useEchoStore = create<EchoStoreState>()(
 
       setPersonaPanelOpen: (personaPanelOpen) => set({ personaPanelOpen }),
 
-      toggleInspector: () => set((s) => ({ inspectorOpen: !s.inspectorOpen })),
+      toggleInspector: () =>
+        set((s) => {
+          const next = !s.inspectorOpen;
+          return {
+            inspectorOpen: next,
+            railSection: next ? s.railSection : "chat",
+          };
+        }),
 
-      setInspectorOpen: (inspectorOpen) => set({ inspectorOpen }),
+      setInspectorOpen: (inspectorOpen) =>
+        set((s) => ({
+          inspectorOpen,
+          railSection: inspectorOpen ? s.railSection : "chat",
+        })),
 
       setStudioOpen: (studioOpen) => set({ studioOpen }),
 
-      setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+      setSettingsOpen: (settingsOpen, section) =>
+        set((s) => ({
+          settingsOpen,
+          settingsSection: section ?? s.settingsSection,
+          railSection: settingsOpen ? s.railSection : "chat",
+        })),
+
+      setSettingsSection: (settingsSection) => set({ settingsSection }),
 
       setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
 
-      setCallStatus: (callStatus) => set({ callStatus }),
+      setCallStatus: (callStatus) =>
+        set((s) => ({
+          callStatus,
+          avatarState: callStatus === "none" ? "idle" : s.avatarState,
+        })),
 
       setSearchQuery: (searchQuery) => set({ searchQuery }),
 
@@ -561,15 +587,33 @@ export const useEchoStore = create<EchoStoreState>()(
         set((s) => ({ userSettings: updater(s.userSettings) })),
 
       setThemeAccentColor: (color) =>
-        set((s) => ({
-          userSettings: {
-            ...s.userSettings,
-            appearance: { ...s.userSettings.appearance, accentColor: color },
-          },
-          personas: s.personas.map((p) =>
-            p.id === s.activePersonaId ? { ...p, accentColor: color } : p
-          ),
-        })),
+        set((s) => {
+          const gradientMap: Record<string, string> = {
+            "#E8A0B4": "linear-gradient(135deg, #8F3850 0%, #6E283C 100%)",
+            "#A78BFA": "linear-gradient(135deg, #5F439E 0%, #48317C 100%)",
+            "#5EEAD4": "linear-gradient(135deg, #245E4F 0%, #194539 100%)",
+            "#FBBF24": "linear-gradient(135deg, #8D4A32 0%, #6A3422 100%)",
+            "#93C5FD": "linear-gradient(135deg, #2D5482 0%, #203D61 100%)",
+            "#FCA5A5": "linear-gradient(135deg, #8E3A3A 0%, #6B2A2A 100%)",
+          };
+          return {
+            userSettings: {
+              ...s.userSettings,
+              appearance: { ...s.userSettings.appearance, accentColor: color },
+            },
+            personas: s.personas.map((p) =>
+              p.id === s.activePersonaId
+                ? {
+                    ...p,
+                    accentColor: color,
+                    bubbleGradient:
+                      gradientMap[color] ??
+                      "linear-gradient(135deg, #8F3850 0%, #6E283C 100%)",
+                  }
+                : p
+            ),
+          };
+        }),
 
       clearAllMemories: () =>
         set((s) => ({
@@ -602,7 +646,7 @@ export const useEchoStore = create<EchoStoreState>()(
       },
     }),
     {
-      name: "echo-persona-v3",
+      name: "echo-persona-v4",
       partialize: (state) => ({
         personas: state.personas,
         activePersonaId: state.activePersonaId,

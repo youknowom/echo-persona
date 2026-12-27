@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   MessageCircle,
   Search,
@@ -19,6 +18,17 @@ import {
 } from "lucide-react";
 import { useEchoStore, RailSection } from "@/store/useEchoStore";
 import { cn } from "@/lib/utils";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 const RAIL_ITEMS: {
   id: RailSection;
@@ -27,16 +37,18 @@ const RAIL_ITEMS: {
 }[] = [
   { id: "chat", icon: MessageCircle, label: "Chats" },
   { id: "search", icon: Search, label: "Search" },
-  { id: "memories", icon: Brain, label: "Memories" },
+  { id: "memories", icon: Brain, label: "All Memories" },
   { id: "followups", icon: Bell, label: "Follow-ups" },
   { id: "personas", icon: Users, label: "Personas" },
-  { id: "files", icon: FolderOpen, label: "Files" },
+  { id: "files", icon: FolderOpen, label: "Files & Skills" },
 ];
 
 export function LeftIconRail() {
   const personas = useEchoStore((s) => s.personas);
   const activePersonaId = useEchoStore((s) => s.activePersonaId);
   const railSection = useEchoStore((s) => s.railSection);
+  const userSettings = useEchoStore((s) => s.userSettings);
+
   const setRailSection = useEchoStore((s) => s.setRailSection);
   const setPersonaPanelOpen = useEchoStore((s) => s.setPersonaPanelOpen);
   const setInspectorOpen = useEchoStore((s) => s.setInspectorOpen);
@@ -57,7 +69,7 @@ export function LeftIconRail() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === ",") {
         e.preventDefault();
-        setSettingsOpen(true);
+        setSettingsOpen(true, "general");
         setShortcutsOpen(false);
         setMenuOpen(false);
       } else if ((e.ctrlKey || e.metaKey) && e.key === "/") {
@@ -82,10 +94,12 @@ export function LeftIconRail() {
     }
     if (id === "chat" || id === "personas" || id === "followups") {
       setPersonaPanelOpen(true);
+      setInspectorOpen(false);
+      return;
     }
     if (id === "memories") {
-      setInspectorTab("memory");
-      setInspectorOpen(true);
+      setSettingsOpen(true, "memory");
+      return;
     }
     if (id === "files") {
       setInspectorTab("files");
@@ -94,163 +108,178 @@ export function LeftIconRail() {
   };
 
   return (
-    <nav
-      aria-label="Primary navigation"
-      className="relative hidden h-full w-14 shrink-0 flex-col items-center justify-between border-r border-white/[0.08] bg-[#101012] py-3 md:flex"
-    >
-      {/* Top Logo & Nav */}
-      <div className="flex flex-col items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => handleSelect("chat")}
-          aria-label="Echo Persona Home"
-          className="mb-1 flex h-9 w-9 items-center justify-center rounded-xl bg-[#1E1E22] ring-1 ring-white/[0.08] transition hover:ring-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-          style={{ color: activePersona.accentColor }}
-        >
-          <Sparkles className="h-4 w-4" />
-        </button>
+    <TooltipProvider delayDuration={250}>
+      <nav
+        aria-label="Primary navigation"
+        className="relative hidden h-full w-[52px] shrink-0 flex-col items-center justify-between border-r border-white/[0.08] bg-[#101012] py-2.5 md:flex"
+      >
+        {/* Top Logo & Rail Buttons (36px, 18px icons, radius 10px) */}
+        <div className="flex flex-col items-center gap-1">
+          <button
+            type="button"
+            onClick={() => handleSelect("chat")}
+            aria-label="Echo Persona Home"
+            className="mb-1 flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#1E1E22] ring-1 ring-white/[0.08] transition hover:bg-[#26262C] focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
+            style={{ color: activePersona.accentColor }}
+          >
+            <Sparkles className="h-[18px] w-[18px]" />
+          </button>
 
-        {RAIL_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const isActive = railSection === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleSelect(item.id)}
-              aria-label={item.label}
-              title={item.label}
-              className={cn(
-                "relative flex h-10 w-10 items-center justify-center rounded-xl transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
-                isActive
-                  ? "text-white shadow-sm"
-                  : "text-[#A8A29E] hover:bg-white/[0.06] hover:text-[#F5F5F7]"
-              )}
-              style={
-                isActive
-                  ? {
-                      backgroundColor: `${activePersona.accentColor}26`,
-                      color: activePersona.accentColor,
+          {RAIL_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive = railSection === item.id;
+            return (
+              <Tooltip key={item.id}>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => handleSelect(item.id)}
+                    aria-label={item.label}
+                    className={cn(
+                      "relative flex h-9 w-9 items-center justify-center rounded-[10px] transition focus-visible:outline-2 focus-visible:outline-white cursor-pointer",
+                      isActive
+                        ? "text-white"
+                        : "text-[#F5F5F7]/55 hover:bg-white/[0.06] hover:text-[#F5F5F7]"
+                    )}
+                    style={
+                      isActive
+                        ? {
+                            backgroundColor: `${activePersona.accentColor}26`,
+                            color: activePersona.accentColor,
+                          }
+                        : undefined
                     }
-                  : undefined
-              }
-            >
-              <Icon className="h-[18px] w-[18px]" />
-              {item.id === "followups" && hasUnreadFollowUp && (
-                <span
-                  className="absolute top-2 right-2 h-2 w-2 rounded-full ring-2 ring-[#101012]"
-                  style={{ backgroundColor: activePersona.accentColor }}
-                />
-              )}
-            </button>
-          );
-        })}
+                  >
+                    <Icon className="h-[18px] w-[18px] stroke-[1.8]" />
+                    {item.id === "followups" && hasUnreadFollowUp && (
+                      <span
+                        className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full ring-2 ring-[#101012]"
+                        style={{ backgroundColor: activePersona.accentColor }}
+                      />
+                    )}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="right">{item.label}</TooltipContent>
+              </Tooltip>
+            );
+          })}
 
-        <div className="my-1 h-px w-6 bg-white/[0.08]" />
+          <div className="my-1 h-px w-5 bg-white/[0.08]" />
 
-        <button
-          type="button"
-          onClick={() => setStudioOpen(true)}
-          aria-label="Create new persona"
-          title="New Persona"
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-[#17171A] text-[#F5F5F7] transition hover:bg-[#26262C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-        >
-          <Plus className="h-4 w-4" />
-        </button>
-      </div>
-
-      {/* Bottom Circular Hamburger Menu Trigger + 320px Floating Popover */}
-      <div className="relative">
-        <button
-          type="button"
-          onClick={() => setMenuOpen((o) => !o)}
-          aria-label="Menu and settings"
-          title="Menu & Settings"
-          className={cn(
-            "mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#F5F5F7] ring-1 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
-            menuOpen
-              ? "bg-[#26262C] ring-white/25"
-              : "bg-[#1E1E22] ring-white/[0.08] hover:bg-[#26262C]"
-          )}
-        >
-          <Menu className="h-4 w-4" />
-        </button>
-
-        <AnimatePresence>
-          {menuOpen && (
-            <>
-              <div
-                className="fixed inset-0 z-40"
-                onClick={() => setMenuOpen(false)}
-              />
-              <motion.div
-                key="user-popover-menu"
-                initial={{ opacity: 0, y: 8, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 8, scale: 0.97 }}
-                transition={{ duration: 0.18, ease: "easeOut" }}
-                className="fixed bottom-3 left-16 z-50 w-[320px] overflow-hidden rounded-[20px] border border-white/[0.08] bg-[#242428] p-2 text-[#F5F5F7] shadow-[0_12px_40px_rgba(0,0,0,0.55)]"
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={() => setStudioOpen(true)}
+                aria-label="Create new persona"
+                className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-white/[0.08] bg-[#17171A] text-[#F5F5F7] transition hover:bg-[#26262C] focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
               >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setShortcutsOpen(true);
-                  }}
-                  className="flex min-h-[52px] w-full items-center justify-between rounded-xl px-3.5 text-left text-base font-medium transition hover:bg-white/[0.07]"
-                >
-                  <span className="flex items-center gap-3">
-                    <Keyboard className="h-6 w-6 stroke-[1.7] text-[#F5F5F7]/75" />
-                    Keyboard shortcuts
-                  </span>
-                  <span className="text-sm text-[#F5F5F7]/45">Ctrl+/</span>
-                </button>
+                <Plus className="h-[18px] w-[18px] stroke-[1.8]" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right">New Persona</TooltipContent>
+          </Tooltip>
+        </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    addToast("Desktop & mobile apps coming soon");
-                  }}
-                  className="flex min-h-[52px] w-full items-center gap-3 rounded-xl px-3.5 text-left text-base font-medium transition hover:bg-white/[0.07]"
-                >
-                  <Download className="h-6 w-6 stroke-[1.7] text-[#F5F5F7]/75" />
-                  Download apps
-                </button>
+        {/* Bottom Hamburger Menu Trigger (36px rounded-[10px] matching rail) + 232px Popover */}
+        <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label="Menu and settings"
+              title="Menu & Settings"
+              className={cn(
+                "flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[#F5F5F7] ring-1 transition focus-visible:outline-2 focus-visible:outline-white cursor-pointer",
+                menuOpen
+                  ? "bg-[#26262C] ring-white/25"
+                  : "bg-[#1E1E22] ring-white/[0.08] hover:bg-[#26262C]"
+              )}
+            >
+              <Menu className="h-[18px] w-[18px] stroke-[1.8]" />
+            </button>
+          </PopoverTrigger>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    addToast("Issue report feedback noted—thank you!");
-                  }}
-                  className="flex min-h-[52px] w-full items-center gap-3 rounded-xl px-3.5 text-left text-base font-medium transition hover:bg-white/[0.07]"
-                >
-                  <Bug className="h-6 w-6 stroke-[1.7] text-[#F5F5F7]/75" />
-                  Report an issue
-                </button>
+          <PopoverContent
+            side="right"
+            align="end"
+            sideOffset={12}
+            className="w-[232px] overflow-hidden rounded-xl border border-white/[0.08] bg-[#242428] p-1 text-[#F5F5F7] shadow-[0_12px_36px_rgba(0,0,0,0.55)]"
+          >
+            {/* User Identity Header Row */}
+            <div className="flex items-center gap-2.5 px-2.5 py-2">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#323238] text-[11px] font-semibold text-[#F5F5F7]">
+                {userSettings.profile.name.slice(0, 2).toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-[13px] font-semibold text-[#F5F5F7]">
+                  {userSettings.profile.name}
+                </p>
+                <p className="truncate text-[11px] text-[#F5F5F7]/50">
+                  {userSettings.profile.email}
+                </p>
+              </div>
+            </div>
 
-                <div className="my-1.5 h-px bg-white/[0.08]" />
+            <div className="my-1 h-px bg-white/[0.08]" />
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setSettingsOpen(true);
-                  }}
-                  className="flex min-h-[52px] w-full items-center justify-between rounded-xl px-3.5 text-left text-base font-medium transition hover:bg-white/[0.07]"
-                >
-                  <span className="flex items-center gap-3">
-                    <Settings className="h-6 w-6 stroke-[1.7] text-[#F5F5F7]/75" />
-                    Settings
-                  </span>
-                  <span className="text-sm text-[#F5F5F7]/45">Ctrl+,</span>
-                </button>
-              </motion.div>
-            </>
-          )}
-        </AnimatePresence>
-      </div>
-    </nav>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setShortcutsOpen(true);
+              }}
+              className="flex min-h-[36px] w-full items-center justify-between rounded-lg px-2.5 text-left text-[13px] font-medium transition hover:bg-white/[0.07] cursor-pointer"
+            >
+              <span className="flex items-center gap-2.5">
+                <Keyboard className="h-4 w-4 stroke-[1.7] text-[#F5F5F7]/70" />
+                Keyboard shortcuts
+              </span>
+              <span className="text-[11px] text-[#F5F5F7]/45">Ctrl+/</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                addToast("Desktop & mobile apps coming soon");
+              }}
+              className="flex min-h-[36px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] font-medium transition hover:bg-white/[0.07] cursor-pointer"
+            >
+              <Download className="h-4 w-4 stroke-[1.7] text-[#F5F5F7]/70" />
+              Download apps
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                addToast("Issue report feedback noted—thank you!");
+              }}
+              className="flex min-h-[36px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] font-medium transition hover:bg-white/[0.07] cursor-pointer"
+            >
+              <Bug className="h-4 w-4 stroke-[1.7] text-[#F5F5F7]/70" />
+              Report an issue
+            </button>
+
+            <div className="my-1 h-px bg-white/[0.08]" />
+
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setSettingsOpen(true, "general");
+              }}
+              className="flex min-h-[36px] w-full items-center justify-between rounded-lg px-2.5 text-left text-[13px] font-medium transition hover:bg-white/[0.07] cursor-pointer"
+            >
+              <span className="flex items-center gap-2.5">
+                <Settings className="h-4 w-4 stroke-[1.7] text-[#F5F5F7]/70" />
+                Settings
+              </span>
+              <span className="text-[11px] text-[#F5F5F7]/45">Ctrl+,</span>
+            </button>
+          </PopoverContent>
+        </Popover>
+      </nav>
+    </TooltipProvider>
   );
 }

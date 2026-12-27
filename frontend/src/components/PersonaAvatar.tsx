@@ -23,25 +23,25 @@ const VIDEO_SOURCES: Record<VideoKey, string> = {
 };
 
 const SIZE_MAP = {
-  xs: "h-9 w-9",
-  sm: "h-11 w-11",
-  md: "h-14 w-14",
-  list: "h-14 w-14",
-  header: "h-16 w-16",
-  studio: "h-40 w-40",
-  lg: "h-[208px] w-[208px]",
-  xl: "h-[min(420px,55vh)] w-[min(420px,55vh)]",
+  xs: "h-7 w-7",
+  sm: "h-8 w-8",
+  md: "h-10 w-10",
+  list: "h-10 w-10",
+  header: "h-9 w-9",
+  studio: "h-24 w-24",
+  lg: "h-24 w-24",
+  xl: "h-[min(240px,34vh)] w-[min(240px,34vh)]",
 };
 
 const DOT_SIZE_MAP = {
   xs: "h-2 w-2 right-0 bottom-0",
-  sm: "h-2.5 w-2.5 right-0 bottom-0",
-  md: "h-3 w-3 right-0.5 bottom-0.5",
-  list: "h-3 w-3 right-0.5 bottom-0.5",
-  header: "h-3 w-3 right-0.5 bottom-0.5",
-  studio: "h-3.5 w-3.5 right-2.5 bottom-2.5",
-  lg: "h-4 w-4 right-3.5 bottom-3.5",
-  xl: "h-5 w-5 right-6 bottom-6",
+  sm: "h-2 w-2 right-0 bottom-0",
+  md: "h-2.5 w-2.5 right-[1px] bottom-[1px]",
+  list: "h-2.5 w-2.5 right-[1px] bottom-[1px]",
+  header: "h-2 w-2 right-[1px] bottom-[1px]",
+  studio: "h-2.5 w-2.5 right-[9%] bottom-[9%]",
+  lg: "h-2.5 w-2.5 right-[9%] bottom-[9%]",
+  xl: "h-3 w-3 right-[11%] bottom-[11%]",
 };
 
 export function PersonaAvatar({
@@ -119,21 +119,20 @@ export function PersonaAvatar({
         className
       )}
     >
-      {/* Radial Ambient Backdrop for Panel / Call / Studio */}
+      {/* Subtle Ambient Glow for Large / Call Avatars */}
       {isLarge && (
         <motion.div
           animate={{
             opacity:
-              effectiveState === "talking" ? [0.3, 0.5, 0.3] : [0.16, 0.28, 0.16],
-            scale: effectiveState === "talking" ? [0.98, 1.06, 0.98] : [0.96, 1.02, 0.96],
+              effectiveState === "talking" ? [0.24, 0.4, 0.24] : [0.12, 0.22, 0.12],
           }}
           transition={{
             type: "tween",
-            duration: effectiveState === "talking" ? 0.85 : 3.6,
+            duration: effectiveState === "talking" ? 0.8 : 3.4,
             repeat: Infinity,
             ease: "easeInOut",
           }}
-          className="pointer-events-none absolute -inset-5 rounded-full blur-2xl"
+          className="pointer-events-none absolute -inset-4 rounded-full blur-2xl"
           style={{ backgroundColor: accentColor }}
         />
       )}
@@ -142,20 +141,20 @@ export function PersonaAvatar({
       {effectiveState === "listening" && !prefersReducedMotion && (
         <>
           <motion.span
-            initial={{ scale: 0.96, opacity: 0.65 }}
-            animate={{ scale: 1.38, opacity: 0 }}
+            initial={{ scale: 0.98, opacity: 0.55 }}
+            animate={{ scale: 1.32, opacity: 0 }}
             transition={{
               type: "tween",
               duration: 1.5,
               repeat: Infinity,
               ease: "easeOut",
             }}
-            className="pointer-events-none absolute inset-0 rounded-full border-2"
+            className="pointer-events-none absolute inset-0 rounded-full border"
             style={{ borderColor: accentColor }}
           />
           <motion.span
-            initial={{ scale: 0.96, opacity: 0.45 }}
-            animate={{ scale: 1.38, opacity: 0 }}
+            initial={{ scale: 0.98, opacity: 0.4 }}
+            animate={{ scale: 1.32, opacity: 0 }}
             transition={{
               type: "tween",
               duration: 1.5,
@@ -169,16 +168,16 @@ export function PersonaAvatar({
         </>
       )}
 
-      {/* 2px Gradient Aura Ring */}
+      {/* 1px Hairline Aura Ring (no thick sticker ring) */}
       <motion.span
         animate={
           prefersReducedMotion
-            ? { opacity: 0.45 }
+            ? { opacity: 0.4 }
             : effectiveState === "talking"
-            ? { scale: [1, 1.05, 1], opacity: [0.65, 1, 0.65] }
+            ? { scale: [1, 1.03, 1], opacity: [0.6, 0.95, 0.6] }
             : effectiveState === "thinking"
-            ? { scale: [1, 1.02, 1], opacity: [0.22, 0.36, 0.22] }
-            : { scale: [1, 1.025, 1], opacity: [0.35, 0.55, 0.35] }
+            ? { scale: [1, 1.01, 1], opacity: [0.25, 0.4, 0.25] }
+            : { scale: [1, 1.015, 1], opacity: [0.35, 0.55, 0.35] }
         }
         transition={{
           type: "tween",
@@ -186,32 +185,28 @@ export function PersonaAvatar({
             effectiveState === "talking"
               ? 0.7
               : effectiveState === "thinking"
-              ? 4.6
+              ? 4.4
               : 3.4,
           repeat: Infinity,
           ease: "easeInOut",
         }}
-        className="pointer-events-none absolute -inset-[3px] rounded-full"
+        className="pointer-events-none absolute inset-0 rounded-full border"
         style={{
-          background: `linear-gradient(135deg, ${accentColor}, rgba(245,245,247,0.35), ${accentColor})`,
-          padding: "2px",
-          WebkitMask:
-            "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
-          WebkitMaskComposite: "xor",
-          maskComposite: "exclude",
+          borderColor: `${accentColor}AA`,
+          boxShadow: `0 0 12px ${accentColor}26`,
         }}
       />
 
       {/* Thinking: 3 soft dots above avatar */}
       {effectiveState === "thinking" && isLarge && !prefersReducedMotion && (
-        <div className="absolute -top-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/10 bg-[#1E1E22] px-2.5 py-1 shadow-lg">
+        <div className="absolute -top-2.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/10 bg-[#1E1E22] px-2 py-0.5 shadow-lg">
           {[0, 0.16, 0.32].map((delay, i) => (
             <motion.span
               key={i}
-              animate={{ y: [0, -3, 0] }}
+              animate={{ y: [0, -2.5, 0] }}
               transition={{
                 type: "tween",
-                duration: 0.75,
+                duration: 0.7,
                 repeat: Infinity,
                 delay,
               }}
@@ -222,7 +217,7 @@ export function PersonaAvatar({
         </div>
       )}
 
-      {/* Circular Cropped Container */}
+      {/* Circular Cropped Container with subtle idle breathe <= 1.02 */}
       <motion.div
         animate={
           prefersReducedMotion
@@ -230,24 +225,25 @@ export function PersonaAvatar({
             : effectiveState === "thinking"
             ? { rotate: -2, scale: 1, y: 0 }
             : effectiveState === "talking" && !usesVideoLoops
-            ? { y: [0, -2, 0], scale: [1, 1.02, 1], rotate: 0 }
+            ? { y: [0, -1.5, 0], scale: [1, 1.02, 1], rotate: 0 }
             : effectiveState === "happy" && !usesVideoLoops
-            ? { y: [0, -4, 0], scale: [1, 1.04, 1], rotate: 0 }
-            : { rotate: 0, scale: 1, y: 0 }
+            ? { y: [0, -3, 0], scale: [1, 1.03, 1], rotate: 0 }
+            : { scale: [1, 1.018, 1], rotate: 0, y: 0 }
         }
         transition={{
           type: "tween",
-          duration: effectiveState === "talking" ? 0.55 : 0.3,
-          repeat:
-            !usesVideoLoops &&
-            (effectiveState === "talking" || effectiveState === "happy")
-              ? Infinity
-              : 0,
+          duration:
+            effectiveState === "talking"
+              ? 0.55
+              : effectiveState === "happy"
+              ? 0.65
+              : 3.4,
+          repeat: effectiveState === "thinking" ? 0 : Infinity,
           ease: "easeInOut",
         }}
-        className="relative h-full w-full overflow-hidden rounded-full bg-[#1E1E22] ring-1 ring-white/10"
+        className="relative h-full w-full overflow-hidden rounded-full bg-[#1E1E22]"
       >
-        {/* Video Loop System (for Aarohi / video-enabled avatar) */}
+        {/* Video Loop System (Aarohi / video-enabled persona) */}
         {usesVideoLoops ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -285,23 +281,37 @@ export function PersonaAvatar({
               })}
           </>
         ) : avatarUrl && !imgError ? (
-          /* Unique Per-Persona Portrait Image */
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            src={avatarUrl}
-            alt={`${name} portrait`}
-            onError={() => setImgError(true)}
-            className="h-full w-full object-cover object-[center_20%]"
-          />
+          /* Unique Per-Persona Portrait Image + Subtle Natural Blink Overlay */
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={avatarUrl}
+              alt={`${name} portrait`}
+              onError={() => setImgError(true)}
+              className="h-full w-full object-cover object-[center_20%]"
+            />
+            {!prefersReducedMotion && (
+              <motion.div
+                animate={{ opacity: [0, 0, 0.18, 0, 0] }}
+                transition={{
+                  type: "tween",
+                  duration: 3.4,
+                  repeat: Infinity,
+                  times: [0, 0.47, 0.5, 0.53, 1],
+                }}
+                className="pointer-events-none absolute inset-x-0 top-[28%] h-[16%] bg-gradient-to-b from-transparent via-[#101012]/70 to-transparent"
+              />
+            )}
+          </>
         ) : (
-          /* Clean Monogram + Gradient Fallback if image unavailable */
+          /* Clean Monogram Fallback */
           <div
             className="flex h-full w-full items-center justify-center font-semibold text-[#F5F5F7]"
             style={{
-              background: `radial-gradient(circle at 35% 25%, ${accentColor}66, ${appearance.outfitColor} 80%)`,
+              background: `radial-gradient(circle at 35% 25%, ${accentColor}55, ${appearance.outfitColor} 80%)`,
             }}
           >
-            <span className={isLarge ? "text-4xl" : "text-sm"}>
+            <span className={isLarge ? "text-3xl" : "text-sm"}>
               {name
                 .split(" ")
                 .map((w) => w[0])
@@ -313,11 +323,11 @@ export function PersonaAvatar({
         )}
       </motion.div>
 
-      {/* Small Presence Dot with Surface-Coloured Ring (hidden for Memorial) */}
+      {/* Small Presence Dot attached directly on the ring (hidden for Memorial) */}
       {shouldShowDot && (
         <span
           className={cn(
-            "absolute z-10 rounded-full bg-[#30D158] ring-2 ring-[#101012]",
+            "absolute z-10 rounded-full bg-[#34C77B] ring-2 ring-[#101012]",
             DOT_SIZE_MAP[size]
           )}
         />

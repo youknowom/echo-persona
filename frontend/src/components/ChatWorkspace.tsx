@@ -30,6 +30,12 @@ import { PersonaAvatar } from "@/components/PersonaAvatar";
 import { ChatMessage } from "@/types/persona";
 import { voiceService } from "@/services/voiceService";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
 const QUICK_REACTIONS = ["❤️", "😂", "😮", "😢", "👍"];
 
@@ -354,89 +360,98 @@ export function ChatWorkspace() {
         </div>
       </header>
 
-      {/* Desktop & Tablet Header (>=768px): Left-Aligned 64px Living Avatar + Name + Status, Call Right */}
-      <header className="relative hidden items-center justify-between gap-3 border-b border-white/[0.08] bg-[#101012]/80 px-6 py-3 backdrop-blur-xl backdrop-saturate-180 md:flex">
-        <div className="flex min-w-0 items-center gap-3.5">
-          {!personaPanelOpen && (
+      {/* Desktop & Tablet Header (>=768px): 54px tall, aligned with 700px message column */}
+      <header className="relative hidden h-[54px] shrink-0 items-center border-b border-white/[0.08] bg-[#101012]/80 px-4 backdrop-blur-xl backdrop-saturate-180 sm:px-6 md:flex">
+        <div className="mx-auto flex w-full max-w-[700px] items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {!personaPanelOpen && (
+              <Button
+                variant="outline"
+                size="icon-circle"
+                onClick={togglePersonaPanel}
+                aria-label="Open persona list"
+                className="h-8 w-8 shrink-0 text-[#F5F5F7]/70"
+              >
+                <PanelLeft className="h-4 w-4" />
+              </Button>
+            )}
+
             <button
               type="button"
-              onClick={togglePersonaPanel}
-              aria-label="Open persona list"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-[#1E1E22] text-[#F5F5F7]/70 transition hover:bg-[#26262C] hover:text-[#F5F5F7]"
+              onClick={toggleInspector}
+              title="View profile"
+              aria-label={`View profile for ${persona.name}`}
+              className="group flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl py-0.5 pr-2.5 text-left transition hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-white"
             >
-              <PanelLeft className="h-4 w-4" />
+              <PersonaAvatar
+                persona={persona}
+                state={avatarState}
+                size="header"
+                className="transition-transform group-hover:scale-[1.03]"
+              />
+
+              <div className="min-w-0">
+                <h1 className="truncate text-[14.5px] font-semibold tracking-[-0.01em] text-[#F5F5F7]">
+                  {persona.name}
+                </h1>
+                {persona.relationship === "memorial" ? (
+                  <p className="flex items-center gap-1 text-[11.5px] text-[#F5F5F7]/58">
+                    <BookOpen
+                      className="h-3 w-3"
+                      style={{ color: persona.accentColor }}
+                    />
+                    <span>Memorial Archive</span>
+                  </p>
+                ) : (
+                  <p className="flex items-center gap-1.5 text-[11.5px] text-[#F5F5F7]/58">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#34C77B]" />
+                    <span>
+                      {isTyping
+                        ? "Thinking…"
+                        : avatarState === "talking"
+                        ? "Talking…"
+                        : avatarState === "listening"
+                        ? "Listening…"
+                        : "Connected"}
+                    </span>
+                  </p>
+                )}
+              </div>
             </button>
-          )}
+          </div>
 
-          <button
-            type="button"
-            onClick={toggleInspector}
-            title="View profile"
-            aria-label={`View profile for ${persona.name}`}
-            className="group flex min-w-0 cursor-pointer items-center gap-3.5 rounded-2xl py-0.5 pr-3 text-left transition hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-white"
-          >
-            <PersonaAvatar
-              persona={persona}
-              state={avatarState}
-              size="header"
-              className="transition-transform group-hover:scale-[1.03]"
-            />
-
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-semibold tracking-[-0.02em] text-[#F5F5F7]">
-                {persona.name}
-              </h1>
-              {persona.relationship === "memorial" ? (
-                <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-[#F5F5F7]/60">
-                  <BookOpen
-                    className="h-3.5 w-3.5"
-                    style={{ color: persona.accentColor }}
-                  />
-                  <span>Memorial Archive</span>
-                </p>
-              ) : (
-                <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-[#F5F5F7]/62">
-                  <span className="h-2 w-2 rounded-full bg-[#30D158]" />
-                  <span>
-                    {isTyping
-                      ? "Thinking…"
-                      : avatarState === "talking"
-                      ? "Talking…"
-                      : avatarState === "listening"
-                      ? "Listening…"
-                      : "Connected"}
-                  </span>
-                </p>
-              )}
-            </div>
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setCallStatus("active")}
-            aria-label={`Voice call ${persona.name}`}
-            className="inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13px] font-semibold text-white transition hover:opacity-90 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-white"
-            style={{
-              background: `linear-gradient(135deg, ${persona.accentColor} 0%, #C96F8A 100%)`,
-            }}
-          >
-            <Phone className="h-4 w-4" />
-            <span>Call</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <Button
+              size="pill"
+              onClick={() => setCallStatus("active")}
+              aria-label={`Voice call ${persona.name}`}
+              className="text-[12.5px] text-white hover:opacity-90"
+              style={{ background: persona.bubbleGradient }}
+            >
+              <Phone className="h-3.5 w-3.5" />
+              <span>Call</span>
+            </Button>
+          </div>
         </div>
       </header>
 
-      {/* Thread (max-width 760px, clears floating composer) */}
+      {/* Thread (max-width 700px, bottom-anchors short threads, 200ms persona crossfade) */}
       <div
-        className="flex-1 overflow-y-auto px-4 pt-5 pb-10 sm:px-6"
+        className="flex-1 overflow-y-auto px-4 pt-4 pb-5 sm:px-6"
         onClick={() => {
           setActiveReactionMsgId(null);
           setAttachMenuOpen(false);
         }}
       >
-        <div className="mx-auto flex max-w-[760px] flex-col">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={persona.id}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="mx-auto flex min-h-full max-w-[700px] flex-col justify-end"
+          >
           {persona.messages.length === 0 && (
             <div className="my-16 flex flex-col items-center text-center">
               <PersonaAvatar persona={persona} state="idle" size="md" />
@@ -467,8 +482,8 @@ export function ChatWorkspace() {
             return (
               <div key={msg.id} className="flex flex-col">
                 {showDatePill && (
-                  <div className="my-4 flex justify-center first:mt-0">
-                    <span className="rounded-full border border-white/[0.07] bg-[#181818] px-3 py-1 text-[11px] font-medium text-[#A8A29E]">
+                  <div className="my-3 flex justify-center">
+                    <span className="rounded-full border border-white/[0.08] bg-[#17171A] px-3 py-1 text-[12px] font-medium text-[#F5F5F7]/58">
                       {dateLabel}
                     </span>
                   </div>
@@ -481,9 +496,9 @@ export function ChatWorkspace() {
                     isFirstInGroup ? "mt-3" : "mt-1"
                   )}
                 >
-                {/* Proactive Memory Pill (expands inline) */}
+                {/* Proactive Memory Pill (centered/column aligned) */}
                 {msg.isProactive && msg.recalledMemory && (
-                  <div className="mb-1.5 ml-9 flex flex-col items-start">
+                  <div className="mb-1.5 ml-10 flex flex-col items-start">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -492,7 +507,7 @@ export function ChatWorkspace() {
                           expandedMemoryId === msg.id ? null : msg.id
                         );
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-[#181818] px-2.5 py-0.5 text-[11px] font-medium text-[#A8A29E] transition hover:border-white/15 hover:text-[#F5F2EF]"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#17171A] px-2.5 py-0.5 text-[12px] font-medium text-[#F5F5F7]/65 transition hover:border-white/15 hover:text-[#F5F5F7]"
                     >
                       <Brain
                         className="h-3 w-3"
@@ -513,12 +528,12 @@ export function ChatWorkspace() {
                           initial={{ opacity: 0, height: 0, marginTop: 0 }}
                           animate={{ opacity: 1, height: "auto", marginTop: 6 }}
                           exit={{ opacity: 0, height: 0, marginTop: 0 }}
-                          className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#161616] px-3.5 py-2.5 text-xs"
+                          className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#17171A] px-3.5 py-2.5 text-[13px]"
                         >
-                          <p className="font-medium text-[#F5F2EF]">
+                          <p className="font-medium text-[#F5F5F7]">
                             &ldquo;{msg.recalledMemory}&rdquo;
                           </p>
-                          <p className="mt-1 text-[11px] text-[#A8A29E]">
+                          <p className="mt-1 text-[12px] text-[#F5F5F7]/55">
                             Source: {msg.recalledSource ?? "Memory Vault"}
                           </p>
                         </motion.div>
@@ -529,11 +544,11 @@ export function ChatWorkspace() {
 
                 <div
                   className={cn(
-                    "relative flex max-w-[78%] items-end gap-2",
+                    "relative flex max-w-[78%] items-end gap-2 md:max-w-[min(540px,68%)]",
                     isUser ? "flex-row-reverse" : "flex-row"
                   )}
                 >
-                  {/* Persona Avatar beside last message in incoming group */}
+                  {/* Persona Avatar beside last message in incoming group (28px) */}
                   {!isUser && (
                     <div className="w-7 shrink-0">
                       {isLastInGroup && (
@@ -547,15 +562,15 @@ export function ChatWorkspace() {
                     </div>
                   )}
 
-                  {/* Message Bubble */}
+                  {/* Message Bubble (14px / 20px, 8x14px padding, 16px radius) */}
                   <div
                     onDoubleClick={() => reactToMessage(msg.id, "❤️")}
                     className={cn(
-                      "relative select-text px-4 py-2.5 text-[15.5px] leading-[1.45] shadow-md",
+                      "relative select-text px-[14px] py-[8px] text-[14px] leading-[20px] shadow-sm",
                       isUser
-                        ? "text-white"
-                        : "border border-white/[0.08] bg-[#1E1E22] text-[#F5F5F7]",
-                      "rounded-[20px]",
+                        ? "text-[#F5F5F7]"
+                        : "border border-white/[0.08] bg-[#211F1E] text-[#F5F5F7]",
+                      "rounded-[16px]",
                       isUser && !isFirstInGroup && "rounded-tr-[6px]",
                       isUser && !isLastInGroup && "rounded-br-[6px]",
                       isUser && isLastInGroup && "rounded-br-[6px]",
@@ -565,9 +580,7 @@ export function ChatWorkspace() {
                     )}
                     style={
                       isUser
-                        ? {
-                            background: `linear-gradient(135deg, ${persona.accentColor} 0%, #C96F8A 100%)`,
-                          }
+                        ? { background: persona.bubbleGradient }
                         : undefined
                     }
                   >
@@ -677,10 +690,10 @@ export function ChatWorkspace() {
 
                 <div
                   className={cn(
-                    "mt-1 flex items-center gap-1.5 text-xs text-[#A8A29E] transition-opacity",
+                    "mt-1 flex items-center gap-1.5 text-[11px] text-[#F5F5F7]/45 transition-opacity",
                     isLastInGroup
-                      ? "opacity-80"
-                      : "opacity-0 group-hover:opacity-80",
+                      ? "opacity-85"
+                      : "opacity-0 group-hover:opacity-85",
                     !isUser && "ml-9",
                     msg.reactions && msg.reactions.length > 0 && "mt-3"
                   )}
@@ -771,140 +784,84 @@ export function ChatWorkspace() {
           </AnimatePresence>
 
           <div ref={endRef} />
-        </div>
+          </motion.div>
+        </AnimatePresence>
       </div>
 
-      {/* Floating Bottom Pill Composer */}
-      <div className="px-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-2 sm:px-6 sm:pb-5">
-        <div className="relative mx-auto max-w-[720px]">
-          {/* Attachment Menu: Desktop Popover + Mobile Bottom Sheet */}
+      {/* Floating Bottom Pill Composer (max 700px, height 44px, radius 22px) */}
+      <div className="px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1.5 sm:px-6">
+        <div className="relative mx-auto max-w-[700px]">
+          {/* Mobile Attachment Bottom Sheet with Drag Handle */}
           <AnimatePresence>
             {attachMenuOpen && (
-              <>
+              <div
+                key="attach-mobile"
+                className="fixed inset-0 z-50 flex items-end md:hidden"
+              >
                 <motion.div
-                  key="attach-desktop"
-                  initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                  className="absolute bottom-16 left-0 z-30 hidden w-56 rounded-2xl border border-white/[0.08] bg-[#181818] p-1.5 shadow-2xl md:block"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={() => setAttachMenuOpen(false)}
+                  className="fixed inset-0 bg-black/60"
+                />
+                <motion.div
+                  initial={{ y: "100%" }}
+                  animate={{ y: 0 }}
+                  exit={{ y: "100%" }}
+                  transition={{ type: "tween", duration: 0.22 }}
+                  className="relative z-10 w-full rounded-t-3xl border-t border-white/[0.08] bg-[#181818] px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
                 >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      addFile({
-                        id: `f-${Date.now()}`,
-                        name: "voice_clip_new.wav",
-                        type: "audio",
-                        size: "2.4 MB",
-                        uploadedAt: "5:45 PM",
-                      });
-                      setAttachMenuOpen(false);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-[#F5F2EF] hover:bg-white/[0.06]"
-                  >
-                    <FileAudio className="h-4 w-4 text-[#A8A29E]" />
-                    Upload Voice Sample
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      addFile({
-                        id: `f-${Date.now()}`,
-                        name: "chat_memories_export.txt",
-                        type: "chat_export",
-                        size: "1.1 MB",
-                        uploadedAt: "5:45 PM",
-                      });
-                      setAttachMenuOpen(false);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-[#F5F2EF] hover:bg-white/[0.06]"
-                  >
-                    <FileText className="h-4 w-4 text-[#A8A29E]" />
-                    Attach Chat Export
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAttachMenuOpen(false);
-                      startRecording();
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-[#F5F2EF] hover:bg-white/[0.06]"
-                  >
-                    <Sparkles className="h-4 w-4 text-[#A8A29E]" />
-                    Record Voice Note
-                  </button>
+                  <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/20" />
+                  <div className="grid grid-cols-3 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addFile({
+                          id: `f-${Date.now()}`,
+                          name: "voice_clip_new.wav",
+                          type: "audio",
+                          size: "2.4 MB",
+                          uploadedAt: "5:45 PM",
+                        });
+                        setAttachMenuOpen(false);
+                      }}
+                      className="flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-2xl border border-white/[0.07] bg-[#161616] p-3 text-xs font-medium text-[#F5F2EF]"
+                    >
+                      <FileAudio className="h-5 w-5 text-[#A8A29E]" />
+                      Voice Sample
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addFile({
+                          id: `f-${Date.now()}`,
+                          name: "chat_memories_export.txt",
+                          type: "chat_export",
+                          size: "1.1 MB",
+                          uploadedAt: "5:45 PM",
+                        });
+                        setAttachMenuOpen(false);
+                      }}
+                      className="flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-2xl border border-white/[0.07] bg-[#161616] p-3 text-xs font-medium text-[#F5F2EF]"
+                    >
+                      <FileText className="h-5 w-5 text-[#A8A29E]" />
+                      Chat Export
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAttachMenuOpen(false);
+                        startRecording();
+                      }}
+                      className="flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-2xl border border-white/[0.07] bg-[#161616] p-3 text-xs font-medium text-[#F5F2EF]"
+                    >
+                      <Sparkles className="h-5 w-5 text-[#A8A29E]" />
+                      Voice Note
+                    </button>
+                  </div>
                 </motion.div>
-
-                {/* Mobile Bottom Sheet with Drag Handle */}
-                <div
-                  key="attach-mobile"
-                  className="fixed inset-0 z-50 flex items-end md:hidden"
-                >
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    onClick={() => setAttachMenuOpen(false)}
-                    className="fixed inset-0 bg-black/60"
-                  />
-                  <motion.div
-                    initial={{ y: "100%" }}
-                    animate={{ y: 0 }}
-                    exit={{ y: "100%" }}
-                    transition={{ type: "tween", duration: 0.22 }}
-                    className="relative z-10 w-full rounded-t-3xl border-t border-white/[0.08] bg-[#181818] px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
-                  >
-                    <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/20" />
-                    <div className="grid grid-cols-3 gap-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          addFile({
-                            id: `f-${Date.now()}`,
-                            name: "voice_clip_new.wav",
-                            type: "audio",
-                            size: "2.4 MB",
-                            uploadedAt: "5:45 PM",
-                          });
-                          setAttachMenuOpen(false);
-                        }}
-                        className="flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-2xl border border-white/[0.07] bg-[#161616] p-3 text-xs font-medium text-[#F5F2EF]"
-                      >
-                        <FileAudio className="h-5 w-5 text-[#A8A29E]" />
-                        Voice Sample
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          addFile({
-                            id: `f-${Date.now()}`,
-                            name: "chat_memories_export.txt",
-                            type: "chat_export",
-                            size: "1.1 MB",
-                            uploadedAt: "5:45 PM",
-                          });
-                          setAttachMenuOpen(false);
-                        }}
-                        className="flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-2xl border border-white/[0.07] bg-[#161616] p-3 text-xs font-medium text-[#F5F2EF]"
-                      >
-                        <FileText className="h-5 w-5 text-[#A8A29E]" />
-                        Chat Export
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAttachMenuOpen(false);
-                          startRecording();
-                        }}
-                        className="flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-2xl border border-white/[0.07] bg-[#161616] p-3 text-xs font-medium text-[#F5F2EF]"
-                      >
-                        <Sparkles className="h-5 w-5 text-[#A8A29E]" />
-                        Voice Note
-                      </button>
-                    </div>
-                  </motion.div>
-                </div>
-              </>
+              </div>
             )}
           </AnimatePresence>
 
@@ -934,14 +891,15 @@ export function ChatWorkspace() {
 
           {isRecording ? (
             <div className="flex items-center justify-between gap-3 rounded-[26px] border border-white/[0.1] bg-[#181818] px-3 py-2 shadow-xl">
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="icon-circle"
                 onClick={cancelRecording}
                 aria-label="Cancel voice recording"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-[#A8A29E] transition hover:bg-[#EF4444]/20 hover:text-[#FCA5A5]"
+                className="h-8 w-8 bg-white/[0.08] text-[#A8A29E] hover:bg-[#EF4444]/20 hover:text-[#FCA5A5]"
               >
                 <X className="h-4 w-4" />
-              </button>
+              </Button>
 
               <div className="flex flex-1 items-center gap-3 px-1">
                 <span className="flex items-center gap-1.5 font-mono text-xs text-[#F5F2EF]">
@@ -966,29 +924,99 @@ export function ChatWorkspace() {
                 </div>
               </div>
 
-              <button
-                type="button"
+              <Button
+                size="icon-circle"
                 onClick={sendRecordedVoiceNote}
                 aria-label="Send voice note"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white transition hover:opacity-90 active:scale-95"
+                className="h-8 w-8 text-white"
                 style={{ backgroundColor: persona.accentColor }}
               >
                 <ArrowUp className="h-4 w-4 stroke-[2.5]" />
-              </button>
+              </Button>
             </div>
           ) : (
-            <div className="flex items-end gap-2 rounded-[26px] border border-white/[0.07] bg-[#181818] px-3 py-2 shadow-xl focus-within:border-white/15">
-              <button
-                type="button"
+            <div className="flex min-h-[44px] items-center gap-1.5 rounded-[22px] border border-white/[0.08] bg-[#1E1E22]/90 px-2 py-1 shadow-[0_8px_28px_rgba(0,0,0,0.45)] backdrop-blur-xl focus-within:border-white/20">
+              {/* Desktop Popover Attach Trigger */}
+              <div className="hidden md:flex">
+                <Popover open={attachMenuOpen} onOpenChange={setAttachMenuOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-circle"
+                      aria-label="Attachment menu"
+                      className="text-[#F5F5F7]/65 hover:bg-white/[0.08] hover:text-[#F5F5F7]"
+                    >
+                      <Plus className="h-[18px] w-[18px]" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    side="top"
+                    align="start"
+                    sideOffset={10}
+                    className="w-52 rounded-xl border border-white/[0.08] bg-[#181818] p-1.5 shadow-2xl"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addFile({
+                          id: `f-${Date.now()}`,
+                          name: "voice_clip_new.wav",
+                          type: "audio",
+                          size: "2.4 MB",
+                          uploadedAt: "5:45 PM",
+                        });
+                        setAttachMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-[#F5F2EF] hover:bg-white/[0.06] cursor-pointer"
+                    >
+                      <FileAudio className="h-4 w-4 text-[#A8A29E]" />
+                      Upload Voice Sample
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addFile({
+                          id: `f-${Date.now()}`,
+                          name: "chat_memories_export.txt",
+                          type: "chat_export",
+                          size: "1.1 MB",
+                          uploadedAt: "5:45 PM",
+                        });
+                        setAttachMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-[#F5F2EF] hover:bg-white/[0.06] cursor-pointer"
+                    >
+                      <FileText className="h-4 w-4 text-[#A8A29E]" />
+                      Attach Chat Export
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAttachMenuOpen(false);
+                        startRecording();
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs text-[#F5F2EF] hover:bg-white/[0.06] cursor-pointer"
+                    >
+                      <Sparkles className="h-4 w-4 text-[#A8A29E]" />
+                      Record Voice Note
+                    </button>
+                  </PopoverContent>
+                </Popover>
+              </div>
+
+              {/* Mobile Sheet Attach Trigger */}
+              <Button
+                variant="ghost"
+                size="icon-circle"
                 onClick={(e) => {
                   e.stopPropagation();
                   setAttachMenuOpen((o) => !o);
                 }}
                 aria-label="Attachment menu"
-                className="mb-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#A8A29E] transition hover:bg-white/[0.08] hover:text-[#F5F2EF] focus-visible:outline-2 focus-visible:outline-white"
+                className="flex text-[#F5F5F7]/65 hover:bg-white/[0.08] hover:text-[#F5F5F7] md:hidden"
               >
-                <Plus className="h-5 w-5" />
-              </button>
+                <Plus className="h-[18px] w-[18px]" />
+              </Button>
 
               <textarea
                 ref={textareaRef}
@@ -998,28 +1026,29 @@ export function ChatWorkspace() {
                 onKeyDown={handleKeyDown}
                 placeholder={`Message ${persona.name}…`}
                 aria-label={`Message ${persona.name}`}
-                className="max-h-[120px] flex-1 resize-none bg-transparent py-1.5 text-[14.5px] leading-snug text-[#F5F2EF] placeholder:text-[#A8A29E]/70 focus:outline-none"
+                className="max-h-[112px] flex-1 resize-none bg-transparent py-1 text-[14px] leading-snug text-[#F5F5F7] placeholder:text-[#F5F5F7]/42 focus:outline-none"
               />
 
               {!input.trim() ? (
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="icon-circle"
                   onClick={startRecording}
                   aria-label="Record voice note"
-                  className="mb-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#A8A29E] transition hover:bg-white/[0.08] hover:text-[#F5F2EF] focus-visible:outline-2 focus-visible:outline-white"
+                  className="text-[#F5F5F7]/65 hover:bg-white/[0.08] hover:text-[#F5F5F7]"
                 >
-                  <Mic className="h-4 w-4" />
-                </button>
+                  <Mic className="h-[18px] w-[18px]" />
+                </Button>
               ) : (
-                <button
-                  type="button"
+                <Button
+                  size="icon-circle"
                   onClick={handleSend}
                   aria-label="Send message"
-                  className="mb-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white transition hover:opacity-90 active:scale-95 focus-visible:outline-2 focus-visible:outline-white"
-                  style={{ backgroundColor: persona.accentColor }}
+                  className="h-8 w-8 text-white"
+                  style={{ background: persona.bubbleGradient }}
                 >
-                  <ArrowUp className="h-4 w-4 stroke-[2.5]" />
-                </button>
+                  <ArrowUp className="h-4 w-4 stroke-[2.2]" />
+                </Button>
               )}
             </div>
           )}

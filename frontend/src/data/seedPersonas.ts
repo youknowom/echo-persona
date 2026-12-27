@@ -7,6 +7,7 @@ export const SEED_PERSONAS: Persona[] = [
     tagline: "Virtual Partner • Warm & playful",
     relationship: "partner",
     accentColor: "#E8A0B4",
+    bubbleGradient: "linear-gradient(135deg, #8F3850 0%, #6E283C 100%)",
     avatarUrl: "/avatar/portrait.png",
     appearance: {
       skinTone: "#E6B89C",
@@ -152,7 +153,8 @@ export const SEED_PERSONAS: Persona[] = [
     name: "Kabir",
     tagline: "Best Friend • No-filter banter",
     relationship: "friend",
-    accentColor: "#E59A3E",
+    accentColor: "#FBBF24",
+    bubbleGradient: "linear-gradient(135deg, #8D4A32 0%, #6A3422 100%)",
     avatarUrl: "/avatars/kabir.jpg",
     appearance: {
       skinTone: "#D9A382",
@@ -238,7 +240,8 @@ export const SEED_PERSONAS: Persona[] = [
     name: "Meera",
     tagline: "Product Mentor • Sharp & grounded",
     relationship: "mentor",
-    accentColor: "#9B72CF",
+    accentColor: "#A78BFA",
+    bubbleGradient: "linear-gradient(135deg, #5F439E 0%, #48317C 100%)",
     avatarUrl: "/avatars/meera.jpg",
     appearance: {
       skinTone: "#E0AE8E",
@@ -306,7 +309,8 @@ export const SEED_PERSONAS: Persona[] = [
     name: "Dada Ji",
     tagline: "Memorial Archive • 1946–2024",
     relationship: "memorial",
-    accentColor: "#3FA67E",
+    accentColor: "#5EEAD4",
+    bubbleGradient: "linear-gradient(135deg, #245E4F 0%, #194539 100%)",
     avatarUrl: "/avatars/dadaji.jpg",
     appearance: {
       skinTone: "#D6A88A",

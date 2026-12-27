@@ -9,15 +9,18 @@ import {
   Minimize2,
   Maximize2,
   Volume2,
+  Video,
 } from "lucide-react";
 import { useEchoStore } from "@/store/useEchoStore";
 import { PersonaAvatar } from "@/components/PersonaAvatar";
 import { AvatarState } from "@/types/persona";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
 const CALL_CAPTIONS: Record<"listening" | "thinking" | "talking", string> = {
   listening: "“...haan, aaj kaafi lamba din tha, bas tumse baat karni thi.”",
-  thinking: "Recalling recent conversations & pinned memories...",
+  thinking: "Recalling recent conversations & pinned memories…",
   talking: "“Main yahin hoon. Aaram se batao—kya chal raha hai dimaag mein?”",
 };
 
@@ -32,6 +35,7 @@ export function VoiceCallModal() {
   const activePersonaId = useEchoStore((s) => s.activePersonaId);
   const callStatus = useEchoStore((s) => s.callStatus);
   const setCallStatus = useEchoStore((s) => s.setCallStatus);
+  const addToast = useEchoStore((s) => s.addToast);
 
   const persona = personas.find((p) => p.id === activePersonaId) ?? personas[0];
 
@@ -66,170 +70,178 @@ export function VoiceCallModal() {
 
   return (
     <>
-      {/* Fullscreen Live Voice Call */}
+      {/* Fullscreen Live Voice Call (fits 640px / 720px / 839px heights cleanly) */}
       <AnimatePresence>
         {callStatus === "active" && (
           <motion.div
             key="fullscreen-call"
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.22 }}
-            className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-[#141414] px-6 py-8 text-[#F5F2EF]"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-50 flex flex-col items-center justify-between overflow-y-auto bg-[#101012] px-6 pt-16 pb-8 text-[#F5F5F7]"
           >
-            {/* Top Bar */}
-            <div className="flex w-full max-w-xl items-center justify-between">
-              <button
-                type="button"
-                onClick={() => setCallStatus("minimized")}
-                aria-label="Minimize call"
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#181818] px-3.5 py-1.5 text-xs text-[#F5F2EF] transition hover:bg-white/[0.08]"
-              >
-                <Minimize2 className="h-3.5 w-3.5" />
-                Minimize
-              </button>
+            {/* Minimize 36px circle pinned top-left with 20px inset */}
+            <Button
+              variant="outline"
+              size="icon-circle"
+              onClick={() => setCallStatus("minimized")}
+              aria-label="Minimize call"
+              title="Minimize call"
+              className="fixed top-5 left-5 z-10 h-9 w-9"
+            >
+              <Minimize2 className="h-4 w-4" />
+            </Button>
 
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#181818] px-3.5 py-1 text-xs font-medium">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-[#22C55E]" />
-                {persona.voiceCloned ? "Cloned Voice" : "Studio Voice"} •{" "}
-                <span className="font-mono">
-                  {mins}:{secs}
-                </span>
-              </span>
-
-              <div className="w-20" />
-            </div>
-
-            {/* Center Living Avatar + Audio-Reactive Aura */}
-            <div className="flex flex-col items-center text-center">
+            <div className="flex flex-1 flex-col items-center justify-center text-center">
               <PersonaAvatar
                 persona={persona}
                 state={avatarState}
                 size="xl"
               />
 
-              <h2 className="mt-6 text-2xl font-semibold text-[#F5F2EF]">
+              <h2 className="mt-4 text-[22px] font-semibold tracking-[-0.02em] text-[#F5F5F7]">
                 {persona.name}
               </h2>
-              <p className="mt-1 text-xs text-[#A8A29E]">
-                {muted
-                  ? "Microphone muted"
-                  : currentPhase === "talking"
-                  ? "Speaking..."
-                  : currentPhase === "thinking"
-                  ? "Thinking..."
-                  : "Listening..."}
-              </p>
+
+              {/* Status Pill below the name */}
+              <Badge
+                variant="secondary"
+                className="mt-1.5 gap-2 bg-[#17171A] px-3 py-1 text-[12px] font-medium text-[#F5F5F7]/75"
+              >
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#34C77B]" />
+                <span>
+                  {muted
+                    ? "Muted"
+                    : currentPhase === "talking"
+                    ? "Speaking…"
+                    : currentPhase === "thinking"
+                    ? "Thinking…"
+                    : "Listening…"}
+                </span>
+                <span className="text-[#F5F5F7]/35">•</span>
+                <span className="font-mono tabular-nums">
+                  {mins}:{secs}
+                </span>
+              </Badge>
 
               {/* Live Caption Pill */}
               <motion.div
                 key={currentPhase}
-                initial={{ opacity: 0, y: 6 }}
+                initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="mt-6 max-w-md rounded-2xl border border-white/[0.07] bg-[#161616] px-5 py-3.5 shadow-xl"
+                transition={{ duration: 0.2 }}
+                className="mt-3.5 max-w-md rounded-xl border border-white/[0.08] bg-[#17171A] px-4 py-2.5 shadow-xl"
               >
-                <p className="text-sm leading-relaxed text-[#F5F2EF]">
+                <p className="text-[13px] leading-relaxed text-[#F5F5F7]/90">
                   {CALL_CAPTIONS[currentPhase]}
                 </p>
               </motion.div>
             </div>
 
-            {/* Bottom Controls */}
-            <div className="flex items-center gap-4">
-              <button
-                type="button"
+            {/* Bottom Controls Row (32px bottom safe margin via pb-8) */}
+            <div className="mt-4 flex shrink-0 items-center gap-3">
+              <Button
+                variant="outline"
+                size="icon-circle"
                 onClick={() => setMuted((m) => !m)}
                 aria-label={muted ? "Unmute microphone" : "Mute microphone"}
                 className={cn(
-                  "flex h-13 w-13 items-center justify-center rounded-full border transition",
-                  muted
-                    ? "border-white bg-white text-[#141414]"
-                    : "border-white/10 bg-[#181818] text-[#F5F2EF] hover:bg-white/10"
+                  "h-11 w-11",
+                  muted &&
+                    "border-white bg-white text-[#101012] hover:bg-white/90 hover:text-[#101012]"
                 )}
               >
                 {muted ? (
-                  <MicOff className="h-5 w-5" />
+                  <MicOff className="h-4.5 w-4.5" />
                 ) : (
-                  <Mic className="h-5 w-5" />
+                  <Mic className="h-4.5 w-4.5" />
                 )}
-              </button>
+              </Button>
 
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="icon-circle"
                 onClick={() => setSpeaker((s) => !s)}
                 aria-label="Toggle speaker"
                 className={cn(
-                  "flex h-13 w-13 items-center justify-center rounded-full border transition",
-                  speaker
-                    ? "border-white/10 bg-[#181818] text-[#F5F2EF] hover:bg-white/10"
-                    : "border-white/5 bg-transparent text-[#A8A29E]"
+                  "h-11 w-11",
+                  !speaker &&
+                    "border-white/[0.06] bg-transparent text-[#F5F5F7]/45"
                 )}
               >
-                <Volume2 className="h-5 w-5" />
-              </button>
+                <Volume2 className="h-4.5 w-4.5" />
+              </Button>
 
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="icon-circle"
+                onClick={() => addToast("Video calls coming soon")}
+                aria-label="Video call"
+                className="h-11 w-11"
+              >
+                <Video className="h-4.5 w-4.5" />
+              </Button>
+
+              <Button
                 onClick={() => setCallStatus("none")}
                 aria-label="End voice call"
-                className="flex h-13 w-16 items-center justify-center rounded-full bg-[#EF4444] text-white transition hover:bg-[#DC2626]"
+                className="h-11 w-14 rounded-full bg-[#DC2626] text-white hover:bg-[#B91C1C]"
               >
-                <PhoneOff className="h-5 w-5" />
-              </button>
+                <PhoneOff className="h-4.5 w-4.5" />
+              </Button>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Minimized Floating Live Orb Pill (floating bottom-right, circular video) */}
+      {/* Minimized Floating Live Orb Pill (bottom-right) */}
       <AnimatePresence>
         {callStatus === "minimized" && (
           <motion.div
             key="minimized-call-orb"
-            initial={{ opacity: 0, y: 12, scale: 0.92 }}
+            initial={{ opacity: 0, y: 12, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.92 }}
-            className="fixed right-4 bottom-20 z-40 flex items-center gap-2.5 rounded-full border border-white/10 bg-[#181818]/95 py-1.5 pr-2 pl-2 text-[#F5F2EF] shadow-2xl backdrop-blur-md sm:right-6 sm:bottom-24"
+            exit={{ opacity: 0, y: 12, scale: 0.94 }}
+            transition={{ duration: 0.2 }}
+            className="fixed right-4 bottom-20 z-40 flex items-center gap-2.5 rounded-full border border-white/[0.08] bg-[#1E1E22]/95 py-1.5 pr-2 pl-2 text-[#F5F5F7] shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:right-6 sm:bottom-24"
           >
             <button
               type="button"
               onClick={() => setCallStatus("active")}
-              className="flex items-center gap-2 text-left"
+              className="flex items-center gap-2.5 text-left"
               aria-label={`Return to call with ${persona.name}`}
             >
-              <PersonaAvatar
-                persona={persona}
-                state="talking"
-                size="md"
-              />
+              <PersonaAvatar persona={persona} state="talking" size="sm" />
               <div className="pr-1">
-                <p className="text-xs font-semibold leading-none">
+                <p className="text-[13px] font-semibold leading-none">
                   {persona.name}
                 </p>
-                <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#4ADE80]">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#22C55E]" />
+                <span className="mt-1 inline-flex items-center gap-1 text-[12px] font-medium text-[#34C77B]">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#34C77B]" />
                   LIVE • {mins}:{secs}
                 </span>
               </div>
             </button>
 
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon-circle"
               onClick={() => setCallStatus("active")}
               aria-label="Expand call"
-              className="rounded-full bg-white/[0.08] p-1.5 text-[#F5F2EF] hover:bg-white/15"
+              className="h-8 w-8 bg-white/[0.08] text-[#F5F5F7] hover:bg-white/15"
             >
               <Maximize2 className="h-3.5 w-3.5" />
-            </button>
+            </Button>
 
-            <button
-              type="button"
+            <Button
+              size="icon-circle"
               onClick={() => setCallStatus("none")}
               aria-label="End call"
-              className="rounded-full bg-[#EF4444] p-1.5 text-white hover:bg-[#DC2626]"
+              className="h-8 w-8 bg-[#DC2626] text-white hover:bg-[#B91C1C]"
             >
               <PhoneOff className="h-3.5 w-3.5" />
-            </button>
+            </Button>
           </motion.div>
         )}
       </AnimatePresence>

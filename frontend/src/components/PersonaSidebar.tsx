@@ -15,6 +15,9 @@ import { useEchoStore } from "@/store/useEchoStore";
 import { PersonaAvatar } from "@/components/PersonaAvatar";
 import { RelationshipType } from "@/types/persona";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 
 const TYPE_BADGE: Record<
   RelationshipType,
@@ -38,6 +41,7 @@ export function PersonaSidebar() {
   const setPersonaPanelOpen = useEchoStore((s) => s.setPersonaPanelOpen);
   const setSearchQuery = useEchoStore((s) => s.setSearchQuery);
   const setSearchFocused = useEchoStore((s) => s.setSearchFocused);
+  const setRailSection = useEchoStore((s) => s.setRailSection);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -60,46 +64,50 @@ export function PersonaSidebar() {
   );
 
   const panelContent = (
-    <div className="flex h-full w-full flex-col bg-[#181818] text-[#F5F2EF] md:w-[320px] lg:w-[340px]">
-      {/* App Name + Tagline */}
-      <div className="flex items-start justify-between border-b border-white/[0.07] px-4 py-3.5">
+    <div className="flex h-full w-[280px] flex-col bg-[#17171A] text-[#F5F5F7]">
+      {/* Header (15px semibold, 54px height) */}
+      <div className="flex h-[54px] shrink-0 items-center justify-between border-b border-white/[0.08] px-3.5">
         <div>
-          <h2 className="text-[15px] font-semibold tracking-tight text-[#F5F2EF]">
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#F5F5F7]">
             Echo Persona
           </h2>
-          <p className="text-[11px] text-[#A8A29E]">
+          <p className="text-[11px] text-[#F5F5F7]/48">
             Living voices &amp; private memory
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setPersonaPanelOpen(false)}
+        <Button
+          variant="secondary"
+          size="icon-circle"
+          onClick={() => {
+            setPersonaPanelOpen(false);
+            setRailSection("chat");
+          }}
           aria-label="Collapse persona panel"
-          className="rounded-lg p-1.5 text-[#A8A29E] transition hover:bg-white/[0.06] hover:text-[#F5F2EF] focus-visible:outline-2 focus-visible:outline-white"
+          className="bg-[#242428] text-[#F5F5F7]/70 hover:bg-[#2E2E34] hover:text-[#F5F5F7]"
         >
-          <PanelLeftClose className="h-4 w-4" />
-        </button>
+          <PanelLeftClose className="h-3.5 w-3.5" />
+        </Button>
       </div>
 
-      {/* Search */}
-      <div className="px-3.5 pt-3 pb-2">
-        <div className="flex items-center gap-2 rounded-xl border border-white/[0.07] bg-[#141414] px-3 py-2 focus-within:border-white/20">
-          <Search className="h-3.5 w-3.5 shrink-0 text-[#A8A29E]" />
-          <input
+      {/* Search (34px tall, 8px radius, 13px placeholder) */}
+      <div className="px-3 pt-2.5 pb-1.5">
+        <div className="relative flex items-center">
+          <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#F5F5F7]/45" />
+          <Input
             ref={searchInputRef}
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search personas or messages..."
+            placeholder="Search personas or messages…"
             aria-label="Search personas or messages"
-            className="w-full bg-transparent text-xs text-[#F5F2EF] placeholder:text-[#A8A29E]/70 focus:outline-none"
+            className="h-[34px] rounded-lg pl-8 pr-7 text-[13px]"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
               aria-label="Clear search"
-              className="rounded p-0.5 text-[#A8A29E] hover:text-[#F5F2EF]"
+              className="absolute right-2 rounded p-0.5 text-[#F5F5F7]/50 hover:text-[#F5F5F7] cursor-pointer"
             >
               <X className="h-3 w-3" />
             </button>
@@ -107,8 +115,8 @@ export function PersonaSidebar() {
         </div>
       </div>
 
-      {/* Persona List */}
-      <div className="flex-1 space-y-1 overflow-y-auto px-2.5 py-1.5">
+      {/* Persona List (60px cards, 40px avatar) */}
+      <div className="flex-1 space-y-0.5 overflow-y-auto px-2 py-1">
         {filtered.map((persona) => {
           const isActive = persona.id === activePersonaId;
           const badge = TYPE_BADGE[persona.relationship];
@@ -121,36 +129,34 @@ export function PersonaSidebar() {
               type="button"
               onClick={() => {
                 setActivePersona(persona.id);
-                if (typeof window !== "undefined" && window.innerWidth < 768) {
-                  setPersonaPanelOpen(false);
-                }
+                setRailSection("chat");
               }}
               className={cn(
-                "flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition-all focus-visible:outline-2 focus-visible:outline-white",
+                "flex min-h-[60px] w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-white cursor-pointer",
                 isActive
-                  ? "bg-[#222225] ring-1 ring-white/[0.08]"
+                  ? "bg-[#222226] ring-1 ring-white/[0.08]"
                   : "hover:bg-white/[0.04]"
               )}
             >
               <PersonaAvatar
                 persona={persona}
                 state={isActive ? avatarState : "idle"}
-                size="sm"
+                size="list"
               />
 
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="truncate text-[13.5px] font-semibold text-[#F5F2EF]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-[13.5px] font-semibold text-[#F5F5F7]">
                     {persona.name}
                   </span>
-                  <span className="shrink-0 text-[10px] text-[#A8A29E]">
+                  <span className="shrink-0 text-[11px] text-[#F5F5F7]/45">
                     {lastMsg?.timestamp ?? ""}
                   </span>
                 </div>
 
                 <div className="mt-0.5 flex items-center gap-1.5">
-                  <span
-                    className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
+                  <Badge
+                    className="border-0 px-1.5 py-0 text-[10.5px]"
                     style={{
                       backgroundColor: `${persona.accentColor}20`,
                       color: persona.accentColor,
@@ -158,10 +164,10 @@ export function PersonaSidebar() {
                   >
                     <BadgeIcon className="h-2.5 w-2.5" />
                     {badge.label}
-                  </span>
+                  </Badge>
                   {persona.unreadCount > 0 && !isActive && (
                     <span
-                      className="h-2 w-2 rounded-full"
+                      className="h-1.5 w-1.5 rounded-full"
                       style={{ backgroundColor: persona.accentColor }}
                       aria-label="Unread message"
                     />
@@ -169,7 +175,7 @@ export function PersonaSidebar() {
                 </div>
 
                 {lastMsg && (
-                  <p className="mt-1 line-clamp-1 text-xs text-[#A8A29E]">
+                  <p className="mt-0.5 line-clamp-1 text-[12px] text-[#F5F5F7]/55">
                     {lastMsg.sender === "user" ? "You: " : ""}
                     {lastMsg.voiceNote ? "Voice note" : lastMsg.text}
                   </p>
@@ -180,7 +186,7 @@ export function PersonaSidebar() {
         })}
 
         {filtered.length === 0 && (
-          <p className="px-3 py-6 text-center text-xs text-[#A8A29E]">
+          <p className="px-3 py-8 text-center text-[12.5px] text-[#F5F5F7]/50">
             No personas match &ldquo;{searchQuery}&rdquo;
           </p>
         )}
@@ -189,21 +195,18 @@ export function PersonaSidebar() {
   );
 
   return (
-    <>
-      {/* Desktop & Tablet collapsible slider (>=768px) */}
-      <AnimatePresence initial={false}>
-        {personaPanelOpen && (
-          <motion.aside
-            initial={{ width: 0, opacity: 0 }}
-            animate={{ width: "auto", opacity: 1 }}
-            exit={{ width: 0, opacity: 0 }}
-            transition={{ type: "spring", stiffness: 320, damping: 32 }}
-            className="hidden h-full shrink-0 overflow-hidden border-r border-white/[0.07] md:block"
-          >
-            {panelContent}
-          </motion.aside>
-        )}
-      </AnimatePresence>
-    </>
+    <AnimatePresence initial={false}>
+      {personaPanelOpen && (
+        <motion.aside
+          initial={{ width: 0, opacity: 0 }}
+          animate={{ width: 280, opacity: 1 }}
+          exit={{ width: 0, opacity: 0 }}
+          transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
+          className="hidden h-full shrink-0 overflow-hidden border-r border-white/[0.08] min-[1100px]:block"
+        >
+          {panelContent}
+        </motion.aside>
+      )}
+    </AnimatePresence>
   );
 }

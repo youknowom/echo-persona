@@ -69,6 +69,7 @@ export interface Persona {
   tagline: string;
   relationship: RelationshipType;
   accentColor: string;
+  bubbleGradient: string;
   avatarUrl: string;
   appearance: AvatarAppearance;
   unreadCount: number;
