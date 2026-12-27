@@ -64,7 +64,7 @@ export function PersonaSidebar() {
   );
 
   const panelContent = (
-    <div className="flex h-full w-[280px] flex-col bg-[#17171A] text-[#F5F5F7]">
+    <div className="flex h-full w-[280px] flex-col bg-[#141418]/72 text-[#F5F5F7] backdrop-blur-2xl backdrop-saturate-[180%]">
       {/* Header (15px semibold, 54px height) */}
       <div className="flex h-[54px] shrink-0 items-center justify-between border-b border-white/[0.08] px-3.5">
         <div>
@@ -134,7 +134,7 @@ export function PersonaSidebar() {
               className={cn(
                 "flex min-h-[60px] w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-white cursor-pointer",
                 isActive
-                  ? "bg-[#222226] ring-1 ring-white/[0.08]"
+                  ? "bg-white/[0.08] ring-1 ring-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
                   : "hover:bg-white/[0.04]"
               )}
             >

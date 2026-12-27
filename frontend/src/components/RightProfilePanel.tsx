@@ -140,7 +140,7 @@ export function RightProfilePanel() {
     : "Connected";
 
   const panelBody = (
-    <div className="relative flex h-full w-full flex-col bg-[#17171A] text-[#F5F5F7] md:w-[332px]">
+    <div className="relative flex h-full w-full flex-col bg-[#141418]/78 text-[#F5F5F7] backdrop-blur-2xl backdrop-saturate-[180%] md:w-[332px]">
       {/* Top Bar: Back arrow (mobile) + 32px circle Close X */}
       <div className="flex shrink-0 items-center justify-between px-3.5 pt-3 pb-1 md:justify-end">
         <Button
@@ -548,7 +548,7 @@ export function RightProfilePanel() {
       </div>
 
       {/* Subtle Bottom Fade */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#17171A] to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#0B0B0E]/60 to-transparent" />
     </div>
   );
 

@@ -2,7 +2,6 @@
 
 import {
   Search,
-  Plus,
   MessageCircle,
   Brain,
   Phone,
@@ -35,19 +34,16 @@ export function MobileBottomNav() {
   const activePersonaId = useEchoStore((s) => s.activePersonaId);
   const mobileScreen = useEchoStore((s) => s.mobileScreen);
   const setMobileScreen = useEchoStore((s) => s.setMobileScreen);
-  const setStudioOpen = useEchoStore((s) => s.setStudioOpen);
 
   const activePersona =
     personas.find((p) => p.id === activePersonaId) ?? personas[0];
 
   const items: {
-    id: MobileScreen | "create";
+    id: MobileScreen;
     label: string;
     icon: typeof MessageCircle;
   }[] = [
     { id: "list", label: "Chats", icon: MessageCircle },
-    { id: "memories", label: "Memories", icon: Brain },
-    { id: "create", label: "Create", icon: Plus },
     { id: "calls", label: "Calls", icon: Phone },
     { id: "profile", label: "Profile", icon: User },
   ];
@@ -55,31 +51,27 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-white/[0.08] bg-[#161616]/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden"
+      className="glass-pill fixed inset-x-3 bottom-[max(0.65rem,env(safe-area-inset-bottom))] z-30 flex items-center justify-around rounded-[28px] px-2 py-1.5 md:hidden"
     >
       {items.map((item) => {
         const Icon = item.icon;
-        const isActive = item.id !== "create" && mobileScreen === item.id;
+        const isActive = mobileScreen === item.id;
         return (
           <button
             key={item.id}
             type="button"
-            onClick={() => {
-              if (item.id === "create") {
-                setStudioOpen(true);
-              } else {
-                setMobileScreen(item.id);
-              }
-            }}
+            onClick={() => setMobileScreen(item.id)}
             aria-label={item.label}
             className={cn(
-              "flex min-h-[48px] min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-2xl px-2 py-1 transition",
-              isActive ? "text-white" : "text-[#A8A29E]"
+              "flex min-h-[46px] min-w-[60px] flex-col items-center justify-center gap-0.5 rounded-[22px] px-3 py-1 transition",
+              isActive
+                ? "text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
+                : "text-[#F5F5F7]/65 active:bg-white/[0.06]"
             )}
             style={
               isActive
                 ? {
-                    backgroundColor: `${activePersona.accentColor}22`,
+                    backgroundColor: `${activePersona.accentColor}2E`,
                     color: activePersona.accentColor,
                   }
                 : undefined
@@ -104,7 +96,6 @@ export function MobileChatList() {
   const setMobileScreen = useEchoStore((s) => s.setMobileScreen);
   const setSearchQuery = useEchoStore((s) => s.setSearchQuery);
   const setMobileFilter = useEchoStore((s) => s.setMobileFilter);
-  const setStudioOpen = useEchoStore((s) => s.setStudioOpen);
 
   const activePersona =
     personas.find((p) => p.id === activePersonaId) ?? personas[0];
@@ -122,22 +113,15 @@ export function MobileChatList() {
   });
 
   return (
-    <div className="flex h-full w-full flex-col bg-[#101012] pb-20 text-[#F5F5F7]">
+    <div
+      className="flex h-full w-full flex-col bg-transparent pb-24 text-[#F5F5F7]"
+    >
       {/* Title Row */}
       <header className="flex items-center justify-between px-4 pt-3.5 pb-1.5">
         <div>
           <h1 className="text-[18px] font-bold tracking-[-0.02em]">Echo Persona</h1>
           <p className="text-[12px] text-[#F5F5F7]/58">Living voices &amp; memory</p>
         </div>
-        <Button
-          size="icon-circle"
-          onClick={() => setStudioOpen(true)}
-          aria-label="Create persona"
-          className="h-9 w-9 text-white shadow-md"
-          style={{ background: activePersona.bubbleGradient }}
-        >
-          <Plus className="h-4.5 w-4.5" />
-        </Button>
       </header>
 
       {/* Search Pill */}
@@ -150,7 +134,7 @@ export function MobileChatList() {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search personas or chats…"
             aria-label="Search personas or chats"
-            className="h-[38px] rounded-full bg-[#181818] pl-9 pr-9 text-[13.5px] text-[#F5F2EF] placeholder:text-[#A8A29E]/70"
+            className="glass-surface h-[38px] rounded-full pl-9 pr-9 text-[13.5px] text-[#F5F2EF] placeholder:text-[#A8A29E]/70"
           />
           {searchQuery && (
             <button
@@ -177,8 +161,8 @@ export function MobileChatList() {
               className={cn(
                 "min-h-[36px] shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
                 active
-                  ? "text-white"
-                  : "border border-white/[0.07] bg-[#181818] text-[#A8A29E]"
+                  ? "text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]"
+                  : "glass-card text-[#A8A29E]"
               )}
               style={
                 active
@@ -278,8 +262,8 @@ export function MobileMemoriesView() {
     personas.find((p) => p.id === activePersonaId) ?? personas[0];
 
   return (
-    <div className="flex h-full w-full flex-col bg-[#141414] pb-20 text-[#F5F2EF]">
-      <header className="border-b border-white/[0.07] px-4 py-4">
+    <div className="flex h-full w-full flex-col bg-transparent pb-24 text-[#F5F2EF]">
+      <header className="glass-chrome px-4 py-4">
         <h1 className="text-xl font-bold">Memory Vault</h1>
         <p className="text-xs text-[#A8A29E]">
           {activePersona.name}&rsquo;s stored moments ({activePersona.memories.length})
@@ -298,8 +282,8 @@ export function MobileMemoriesView() {
               className={cn(
                 "min-h-[36px] shrink-0 rounded-full px-3.5 text-xs font-medium transition",
                 active
-                  ? "text-white"
-                  : "border border-white/[0.07] bg-[#181818] text-[#A8A29E]"
+                  ? "text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]"
+                  : "glass-card text-[#A8A29E]"
               )}
               style={active ? { backgroundColor: p.accentColor } : undefined}
             >
@@ -373,8 +357,8 @@ export function MobileCallsView() {
   const setCallStatus = useEchoStore((s) => s.setCallStatus);
 
   return (
-    <div className="flex h-full w-full flex-col bg-[#141414] pb-20 text-[#F5F2EF]">
-      <header className="border-b border-white/[0.07] px-4 py-4">
+    <div className="flex h-full w-full flex-col bg-transparent pb-24 text-[#F5F2EF]">
+      <header className="glass-chrome px-4 py-4">
         <h1 className="text-xl font-bold">Voice Calls</h1>
         <p className="text-xs text-[#A8A29E]">Tap any persona to call</p>
       </header>
@@ -429,14 +413,14 @@ export function MobileProfileView() {
   );
 
   return (
-    <div className="flex h-full w-full flex-col bg-[#141414] pb-20 text-[#F5F2EF]">
-      <header className="border-b border-white/[0.07] px-4 py-4">
+    <div className="flex h-full w-full flex-col bg-transparent pb-24 text-[#F5F2EF]">
+      <header className="glass-chrome px-4 py-4">
         <h1 className="text-xl font-bold">Your Archive</h1>
         <p className="text-xs text-[#A8A29E]">Private &amp; local-first</p>
       </header>
 
       <div className="space-y-4 p-4">
-        <div className="flex items-center gap-4 rounded-2xl border border-white/[0.07] bg-[#181818] p-4">
+        <div className="glass-card flex items-center gap-4 rounded-2xl p-4">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#242428] text-base font-semibold">
             OM
           </div>

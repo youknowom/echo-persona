@@ -79,7 +79,10 @@ export function VoiceCallModal() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-50 flex flex-col items-center justify-between overflow-y-auto bg-[#101012] px-6 pt-16 pb-8 text-[#F5F5F7]"
+            className="fixed inset-0 z-50 flex flex-col items-center justify-between overflow-y-auto bg-[#0B0B0E]/90 px-6 pt-16 pb-8 text-[#F5F5F7] backdrop-blur-2xl"
+            style={{
+              backgroundImage: `radial-gradient(ellipse 65% 50% at 50% 42%, ${persona.accentColor}26 0%, transparent 70%)`,
+            }}
           >
             {/* Minimize 36px circle pinned top-left with 20px inset */}
             <Button
@@ -107,7 +110,7 @@ export function VoiceCallModal() {
               {/* Status Pill below the name */}
               <Badge
                 variant="secondary"
-                className="mt-1.5 gap-2 bg-[#17171A] px-3 py-1 text-[12px] font-medium text-[#F5F5F7]/75"
+                className="glass-pill mt-1.5 gap-2 px-3 py-1 text-[12px] font-medium text-[#F5F5F7]/85"
               >
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#34C77B]" />
                 <span>
@@ -131,7 +134,7 @@ export function VoiceCallModal() {
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2 }}
-                className="mt-3.5 max-w-md rounded-xl border border-white/[0.08] bg-[#17171A] px-4 py-2.5 shadow-xl"
+                className="glass-pill mt-3.5 max-w-md rounded-2xl px-4 py-2.5"
               >
                 <p className="text-[13px] leading-relaxed text-[#F5F5F7]/90">
                   {CALL_CAPTIONS[currentPhase]}
@@ -204,7 +207,7 @@ export function VoiceCallModal() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.94 }}
             transition={{ duration: 0.2 }}
-            className="fixed right-4 bottom-20 z-40 flex items-center gap-2.5 rounded-full border border-white/[0.08] bg-[#1E1E22]/95 py-1.5 pr-2 pl-2 text-[#F5F5F7] shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:right-6 sm:bottom-24"
+            className="glass-pill fixed right-4 bottom-20 z-40 flex items-center gap-2.5 rounded-full py-1.5 pr-2 pl-2 text-[#F5F5F7] sm:right-6 sm:bottom-24"
           >
             <button
               type="button"

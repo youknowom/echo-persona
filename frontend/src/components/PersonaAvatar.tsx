@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 interface PersonaAvatarProps {
   persona: Persona;
   state?: AvatarState;
-  size?: "xs" | "sm" | "md" | "list" | "header" | "studio" | "lg" | "xl";
+  size?: "xs" | "sm" | "md" | "list" | "header" | "mobileHeader" | "studio" | "lg" | "xl";
   showPresence?: boolean;
   className?: string;
 }
@@ -28,6 +28,7 @@ const SIZE_MAP = {
   md: "h-10 w-10",
   list: "h-10 w-10",
   header: "h-9 w-9",
+  mobileHeader: "h-11 w-11",
   studio: "h-24 w-24",
   lg: "h-24 w-24",
   xl: "h-[min(240px,34vh)] w-[min(240px,34vh)]",
@@ -39,6 +40,7 @@ const DOT_SIZE_MAP = {
   md: "h-2.5 w-2.5 right-[1px] bottom-[1px]",
   list: "h-2.5 w-2.5 right-[1px] bottom-[1px]",
   header: "h-2 w-2 right-[1px] bottom-[1px]",
+  mobileHeader: "h-[11px] w-[11px] right-0 bottom-0 ring-2 ring-[#141414]",
   studio: "h-2.5 w-2.5 right-[9%] bottom-[9%]",
   lg: "h-2.5 w-2.5 right-[9%] bottom-[9%]",
   xl: "h-3 w-3 right-[11%] bottom-[11%]",

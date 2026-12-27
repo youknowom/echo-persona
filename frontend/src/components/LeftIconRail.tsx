@@ -4,12 +4,8 @@ import { useState, useEffect } from "react";
 import {
   MessageCircle,
   Search,
-  Brain,
   Bell,
-  Users,
-  FolderOpen,
   Plus,
-  Sparkles,
   Keyboard,
   Download,
   Bug,
@@ -37,22 +33,19 @@ const RAIL_ITEMS: {
 }[] = [
   { id: "chat", icon: MessageCircle, label: "Chats" },
   { id: "search", icon: Search, label: "Search" },
-  { id: "memories", icon: Brain, label: "All Memories" },
   { id: "followups", icon: Bell, label: "Follow-ups" },
-  { id: "personas", icon: Users, label: "Personas" },
-  { id: "files", icon: FolderOpen, label: "Files & Skills" },
 ];
 
 export function LeftIconRail() {
   const personas = useEchoStore((s) => s.personas);
   const activePersonaId = useEchoStore((s) => s.activePersonaId);
   const railSection = useEchoStore((s) => s.railSection);
+  const personaPanelOpen = useEchoStore((s) => s.personaPanelOpen);
   const userSettings = useEchoStore((s) => s.userSettings);
 
   const setRailSection = useEchoStore((s) => s.setRailSection);
   const setPersonaPanelOpen = useEchoStore((s) => s.setPersonaPanelOpen);
   const setInspectorOpen = useEchoStore((s) => s.setInspectorOpen);
-  const setInspectorTab = useEchoStore((s) => s.setInspectorTab);
   const setStudioOpen = useEchoStore((s) => s.setStudioOpen);
   const setSettingsOpen = useEchoStore((s) => s.setSettingsOpen);
   const setShortcutsOpen = useEchoStore((s) => s.setShortcutsOpen);
@@ -86,45 +79,34 @@ export function LeftIconRail() {
   }, [setSettingsOpen, setShortcutsOpen]);
 
   const handleSelect = (id: RailSection) => {
+    if (id === "chat") {
+      if (railSection === "chat" && personaPanelOpen) {
+        setPersonaPanelOpen(false);
+      } else {
+        setRailSection("chat");
+        setPersonaPanelOpen(true);
+      }
+      setInspectorOpen(false);
+      return;
+    }
     setRailSection(id);
     if (id === "search") {
       setPersonaPanelOpen(true);
       setSearchFocused(true);
       return;
     }
-    if (id === "chat" || id === "personas" || id === "followups") {
-      setPersonaPanelOpen(true);
-      setInspectorOpen(false);
-      return;
-    }
-    if (id === "memories") {
-      setSettingsOpen(true, "memory");
-      return;
-    }
-    if (id === "files") {
-      setInspectorTab("files");
-      setInspectorOpen(true);
-    }
+    setPersonaPanelOpen(true);
+    setInspectorOpen(false);
   };
 
   return (
     <TooltipProvider delayDuration={250}>
       <nav
         aria-label="Primary navigation"
-        className="relative hidden h-full w-[52px] shrink-0 flex-col items-center justify-between border-r border-white/[0.08] bg-[#101012] py-2.5 md:flex"
+        className="relative hidden h-full w-[52px] shrink-0 flex-col items-center justify-between border-r border-white/[0.08] bg-[#101014]/75 py-2.5 backdrop-blur-2xl md:flex"
       >
-        {/* Top Logo & Rail Buttons (36px, 18px icons, radius 10px) */}
+        {/* Top Rail Buttons (36px, 18px icons, radius 10px) */}
         <div className="flex flex-col items-center gap-1">
-          <button
-            type="button"
-            onClick={() => handleSelect("chat")}
-            aria-label="Echo Persona Home"
-            className="mb-1 flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#1E1E22] ring-1 ring-white/[0.08] transition hover:bg-[#26262C] focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
-            style={{ color: activePersona.accentColor }}
-          >
-            <Sparkles className="h-[18px] w-[18px]" />
-          </button>
-
           {RAIL_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = railSection === item.id;
@@ -203,7 +185,7 @@ export function LeftIconRail() {
             side="right"
             align="end"
             sideOffset={12}
-            className="w-[232px] overflow-hidden rounded-xl border border-white/[0.08] bg-[#242428] p-1 text-[#F5F5F7] shadow-[0_12px_36px_rgba(0,0,0,0.55)]"
+            className="glass-pill w-[232px] overflow-hidden rounded-2xl p-1 text-[#F5F5F7]"
           >
             {/* User Identity Header Row */}
             <div className="flex items-center gap-2.5 px-2.5 py-2">

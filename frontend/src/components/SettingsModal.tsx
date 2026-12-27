@@ -1129,7 +1129,7 @@ export function SettingsModal() {
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent
           showCloseButton={false}
-          className="flex h-[100dvh] w-full max-w-full flex-row overflow-hidden rounded-none border-0 bg-[#17171A] p-0 text-[#F5F5F7] shadow-[0_12px_40px_rgba(0,0,0,0.55)] md:h-[min(580px,84dvh)] md:w-[calc(100vw-3rem)] md:max-w-[840px] md:rounded-2xl md:border md:border-white/[0.08]"
+          className="glass-surface flex h-[100dvh] w-full max-w-full flex-row overflow-hidden rounded-none border-0 p-0 text-[#F5F5F7] md:h-[min(580px,84dvh)] md:w-[calc(100vw-3rem)] md:max-w-[840px] md:rounded-2xl md:border md:border-white/[0.1]"
         >
           <DialogTitle className="sr-only">Settings</DialogTitle>
           <DialogDescription className="sr-only">
@@ -1139,7 +1139,7 @@ export function SettingsModal() {
           {/* Left Sidebar (216px desktop, all 10 items + Log out fit cleanly without clipping) */}
           <aside
             className={cn(
-              "flex h-full w-full shrink-0 flex-col border-r border-white/[0.08] bg-[#141416] md:w-[216px]",
+              "flex h-full w-full shrink-0 flex-col border-r border-white/[0.08] bg-[#101014]/55 backdrop-blur-xl md:w-[216px]",
               mobileDetailOpen ? "hidden md:flex" : "flex"
             )}
           >
@@ -1214,7 +1214,7 @@ export function SettingsModal() {
           {/* Right Content Column */}
           <div
             className={cn(
-              "flex min-w-0 flex-1 flex-col bg-[#17171A]",
+              "flex min-w-0 flex-1 flex-col bg-transparent",
               mobileDetailOpen ? "flex" : "hidden md:flex"
             )}
           >

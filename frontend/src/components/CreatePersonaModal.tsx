@@ -285,7 +285,7 @@ export function CreatePersonaModal() {
     <Dialog open={studioOpen} onOpenChange={setStudioOpen}>
       <DialogContent
         showCloseButton={false}
-        className="flex h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-none border-0 bg-[#17171A] p-0 text-[#F5F5F7] shadow-[0_12px_40px_rgba(0,0,0,0.55)] md:h-auto md:max-h-[86dvh] md:w-[calc(100vw-2rem)] md:max-w-[520px] md:rounded-2xl md:border md:border-white/[0.08]"
+        className="glass-surface flex h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-none border-0 p-0 text-[#F5F5F7] md:h-auto md:max-h-[86dvh] md:w-[calc(100vw-2rem)] md:max-w-[520px] md:rounded-2xl md:border md:border-white/[0.1]"
       >
         <form
           noValidate
@@ -578,7 +578,7 @@ export function CreatePersonaModal() {
             </div>
 
             {/* Sticky Footer CTA (40px tall, clickable to reveal inline errors) */}
-            <div className="flex shrink-0 items-center justify-end gap-2 border-t border-white/[0.08] bg-[#17171A] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div className="flex shrink-0 items-center justify-end gap-2 border-t border-white/[0.08] bg-[#121216]/55 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
               <Button
                 variant="ghost"
                 size="default"

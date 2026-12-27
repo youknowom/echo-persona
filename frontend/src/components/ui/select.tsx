@@ -38,7 +38,7 @@ const SelectContent = React.forwardRef<
       ref={ref}
       position={position}
       className={cn(
-        "relative z-[100] max-h-72 min-w-[8rem] overflow-hidden rounded-xl border border-white/[0.08] bg-[#242428] text-[#F5F5F7] shadow-[0_16px_48px_rgba(0,0,0,0.65)]",
+        "glass-surface relative z-[100] max-h-72 min-w-[8rem] overflow-hidden rounded-xl text-[#F5F5F7]",
         position === "popper" &&
           "data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1",
         className

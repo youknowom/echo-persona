@@ -212,6 +212,26 @@ export function ChatWorkspace() {
 
   const persona = personas.find((p) => p.id === activePersonaId) ?? personas[0];
 
+  // Dedupe identical messages (by id or repeated proactive content) so none render twice
+  const uniqueMessages = persona.messages.filter((msg, idx, arr) => {
+    const firstById = arr.findIndex((m) => m.id === msg.id);
+    if (firstById !== idx) return false;
+    if (msg.isProactive && msg.text.trim()) {
+      const firstProactive = arr.findIndex(
+        (m) =>
+          m.isProactive &&
+          m.sender === msg.sender &&
+          m.text.trim() === msg.text.trim() &&
+          (m.recalledMemory ?? "") === (msg.recalledMemory ?? "")
+      );
+      if (firstProactive !== idx) return false;
+    }
+    return true;
+  });
+
+  // Track recalled memories already displayed so the pill never repeats for the same memory
+  const seenRecalledMemories = new Set<string>();
+
   const [input, setInput] = useState("");
   const [replyingTo, setReplyingTo] = useState<ChatMessage["replyTo"] | null>(
     null
@@ -228,8 +248,12 @@ export function ChatWorkspace() {
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "auto" });
+  }, [activePersonaId]);
+
+  useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [persona.messages.length, isTyping]);
+  }, [uniqueMessages.length, isTyping]);
 
   useEffect(() => {
     if (!isRecording) {
@@ -289,21 +313,18 @@ export function ChatWorkspace() {
 
   return (
     <main
-      className="relative flex h-full min-w-0 flex-1 flex-col bg-[#141414] text-[#F5F2EF]"
-      style={{
-        backgroundImage: `radial-gradient(ellipse 75% 45% at 50% 0%, ${persona.accentColor}12 0%, transparent 70%)`,
-      }}
+      className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-transparent text-[#F5F2EF]"
     >
-      {/* Mobile Fixed WhatsApp Header (<768px) */}
-      <header className="flex items-center justify-between gap-1 border-b border-white/[0.07] bg-[#141414]/95 px-1.5 py-2 backdrop-blur-md md:hidden">
+      {/* Mobile Floating Frosted Glass Header (<768px): 64px + safe-area top */}
+      <header className="glass-chrome absolute inset-x-0 top-0 z-20 flex min-h-[64px] items-center justify-between gap-1 border-b border-white/[0.07] px-1 pt-[env(safe-area-inset-top)] md:hidden">
         <div className="flex min-w-0 items-center gap-1">
           <button
             type="button"
             onClick={() => setMobileScreen("list")}
             aria-label="Back to chats"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#F5F2EF] active:bg-white/10"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#F5F5F4] active:bg-white/10"
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-6 w-6" />
           </button>
 
           <button
@@ -312,14 +333,14 @@ export function ChatWorkspace() {
             aria-label={`View profile for ${persona.name}`}
             className="flex min-w-0 items-center gap-2.5 rounded-xl py-1 pr-2 text-left active:bg-white/5"
           >
-            <PersonaAvatar persona={persona} state={avatarState} size="sm" />
+            <PersonaAvatar persona={persona} state={avatarState} size="mobileHeader" />
             <div className="min-w-0">
-              <p className="truncate text-[15px] font-semibold text-[#F5F2EF]">
+              <p className="truncate text-[16.5px] leading-tight font-semibold text-[#F5F5F4]">
                 {persona.name}
               </p>
-              <p className="truncate text-xs text-[#A8A29E]">
+              <p className="mt-0.5 truncate text-[12px] leading-tight text-[#78C79A]">
                 {isTyping
-                  ? "typing…"
+                  ? "thinking…"
                   : avatarState === "talking"
                   ? "talking…"
                   : avatarState === "listening"
@@ -332,36 +353,36 @@ export function ChatWorkspace() {
           </button>
         </div>
 
-        <div className="flex shrink-0 items-center">
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={() => setCallStatus("active")}
             aria-label={`Voice call ${persona.name}`}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-[#F5F2EF] active:bg-white/10"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-[#F5F5F4] active:bg-white/10"
           >
-            <Phone className="h-5 w-5" />
+            <Phone className="h-[22px] w-[22px]" />
           </button>
           <button
             type="button"
             onClick={() => addToast("Video calls coming soon")}
             aria-label="Video call"
-            className="flex h-11 w-11 items-center justify-center rounded-full text-[#F5F2EF] active:bg-white/10"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-[#F5F5F4] active:bg-white/10"
           >
-            <Video className="h-5 w-5" />
+            <Video className="h-[22px] w-[22px]" />
           </button>
           <button
             type="button"
             onClick={triggerProactiveFollowUp}
             aria-label="Trigger proactive follow-up"
-            className="flex h-11 w-11 items-center justify-center rounded-full text-[#F5F2EF] active:bg-white/10"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-[#F5F5F4] active:bg-white/10"
           >
-            <MoreVertical className="h-5 w-5" />
+            <MoreVertical className="h-[22px] w-[22px]" />
           </button>
         </div>
       </header>
 
-      {/* Desktop & Tablet Header (>=768px): 54px tall, aligned with 700px message column */}
-      <header className="relative hidden h-[54px] shrink-0 items-center border-b border-white/[0.08] bg-[#101012]/80 px-4 backdrop-blur-xl backdrop-saturate-180 sm:px-6 md:flex">
+      {/* Desktop & Tablet Floating Frosted Glass Header (>=768px) */}
+      <header className="glass-chrome absolute inset-x-0 top-0 z-20 hidden h-[54px] shrink-0 items-center px-4 sm:px-6 md:flex">
         <div className="mx-auto flex w-full max-w-[700px] items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             {!personaPanelOpen && (
@@ -435,9 +456,9 @@ export function ChatWorkspace() {
         </div>
       </header>
 
-      {/* Thread (max-width 700px, bottom-anchors short threads, 200ms persona crossfade) */}
+      {/* Thread (messages scroll behind frosted glass header & composer pill, bottom-anchored) */}
       <div
-        className="flex-1 overflow-y-auto px-4 pt-4 pb-5 sm:px-6"
+        className="flex-1 overflow-y-auto px-[14px] pt-[calc(76px+env(safe-area-inset-top))] pb-[calc(78px+env(safe-area-inset-bottom))] sm:px-6 md:pt-[72px] md:pb-[84px]"
         onClick={() => {
           setActiveReactionMsgId(null);
           setAttachMenuOpen(false);
@@ -452,22 +473,21 @@ export function ChatWorkspace() {
             transition={{ duration: 0.2 }}
             className="mx-auto flex min-h-full max-w-[700px] flex-col justify-end"
           >
-          {persona.messages.length === 0 && (
+          {uniqueMessages.length === 0 && (
             <div className="my-16 flex flex-col items-center text-center">
-              <PersonaAvatar persona={persona} state="idle" size="md" />
-              <p className="mt-3 text-sm font-medium text-[#F5F2EF]">
+              <p className="text-[14.5px] font-medium text-[#F5F5F4]">
                 Start talking with {persona.name}
               </p>
-              <p className="mt-1 max-w-xs text-xs text-[#A8A29E]">
+              <p className="mt-1 max-w-xs text-[12px] text-[#A8A29E]">
                 Send a message or record a voice note below.
               </p>
             </div>
           )}
 
-          {persona.messages.map((msg, idx) => {
+          {uniqueMessages.map((msg, idx) => {
             const isUser = msg.sender === "user";
-            const prevMsg = persona.messages[idx - 1];
-            const nextMsg = persona.messages[idx + 1];
+            const prevMsg = uniqueMessages[idx - 1];
+            const nextMsg = uniqueMessages[idx + 1];
             const dateLabel = msg.dateGroup ?? "Today";
             const showDatePill =
               !prevMsg || (prevMsg.dateGroup ?? "Today") !== dateLabel;
@@ -477,13 +497,28 @@ export function ChatWorkspace() {
               !nextMsg ||
               nextMsg.sender !== msg.sender ||
               (nextMsg.dateGroup ?? "Today") !== dateLabel;
-            const isLastOverall = idx === persona.messages.length - 1;
+
+            const recalledKey = msg.recalledMemory?.trim() ?? "";
+            const showMemoryPill =
+              !isUser &&
+              Boolean(msg.isProactive) &&
+              Boolean(recalledKey) &&
+              !seenRecalledMemories.has(recalledKey);
+            if (showMemoryPill) {
+              seenRecalledMemories.add(recalledKey);
+            }
 
             return (
-              <div key={msg.id} className="flex flex-col">
+              <motion.div
+                key={msg.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.18, ease: "easeOut" }}
+                className="flex flex-col"
+              >
                 {showDatePill && (
                   <div className="my-3 flex justify-center">
-                    <span className="rounded-full border border-white/[0.08] bg-[#17171A] px-3 py-1 text-[12px] font-medium text-[#F5F5F7]/58">
+                    <span className="rounded-full border border-white/[0.08] bg-[#1E1C1B]/90 px-[11px] py-[4px] text-[11px] font-medium text-[#A8A29E]">
                       {dateLabel}
                     </span>
                   </div>
@@ -493,12 +528,12 @@ export function ChatWorkspace() {
                   className={cn(
                     "group relative flex flex-col",
                     isUser ? "items-end" : "items-start",
-                    isFirstInGroup ? "mt-3" : "mt-1"
+                    isFirstInGroup ? "mt-[10px]" : "mt-[3px]"
                   )}
                 >
-                {/* Proactive Memory Pill (centered/column aligned) */}
-                {msg.isProactive && msg.recalledMemory && (
-                  <div className="mb-1.5 ml-10 flex flex-col items-start">
+                {/* Proactive Memory Pill (shown once per unique recalled memory) */}
+                {showMemoryPill && (
+                  <div className="mb-1.5 flex flex-col items-start">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -507,7 +542,8 @@ export function ChatWorkspace() {
                           expandedMemoryId === msg.id ? null : msg.id
                         );
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#17171A] px-2.5 py-0.5 text-[12px] font-medium text-[#F5F5F7]/65 transition hover:border-white/15 hover:text-[#F5F5F7]"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] px-[9px] py-[4px] text-[11px] font-medium text-[#A8A29E] transition hover:border-white/15 hover:text-[#F5F5F4]"
+                      style={{ backgroundColor: `${persona.accentColor}16` }}
                     >
                       <Brain
                         className="h-3 w-3"
@@ -528,12 +564,12 @@ export function ChatWorkspace() {
                           initial={{ opacity: 0, height: 0, marginTop: 0 }}
                           animate={{ opacity: 1, height: "auto", marginTop: 6 }}
                           exit={{ opacity: 0, height: 0, marginTop: 0 }}
-                          className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#17171A] px-3.5 py-2.5 text-[13px]"
+                          className="glass-surface overflow-hidden rounded-2xl px-3.5 py-2.5 text-[12px]"
                         >
-                          <p className="font-medium text-[#F5F5F7]">
+                          <p className="font-medium text-[#F5F5F4]">
                             &ldquo;{msg.recalledMemory}&rdquo;
                           </p>
-                          <p className="mt-1 text-[12px] text-[#F5F5F7]/55">
+                          <p className="mt-1 text-[11px] text-[#8A8580]">
                             Source: {msg.recalledSource ?? "Memory Vault"}
                           </p>
                         </motion.div>
@@ -548,35 +584,20 @@ export function ChatWorkspace() {
                     isUser ? "flex-row-reverse" : "flex-row"
                   )}
                 >
-                  {/* Persona Avatar beside last message in incoming group (28px) */}
-                  {!isUser && (
-                    <div className="w-7 shrink-0">
-                      {isLastInGroup && (
-                        <PersonaAvatar
-                          persona={persona}
-                          state={isLastOverall ? avatarState : "idle"}
-                          size="xs"
-                          showPresence={false}
-                        />
-                      )}
-                    </div>
-                  )}
-
-                  {/* Message Bubble (14px / 20px, 8x14px padding, 16px radius) */}
+                  {/* Message Bubble (no avatar beside bubbles; 14.5px/1.42 mobile, 19px radius, 6px tail) */}
                   <div
                     onDoubleClick={() => reactToMessage(msg.id, "❤️")}
                     className={cn(
-                      "relative select-text px-[14px] py-[8px] text-[14px] leading-[20px] shadow-sm",
+                      "relative select-text px-[13px] py-[10px] text-[14.5px] leading-[1.42] md:px-[14px] md:py-[8px] md:text-[14px] md:leading-[20px]",
                       isUser
-                        ? "text-[#F5F5F7]"
-                        : "border border-white/[0.08] bg-[#211F1E] text-[#F5F5F7]",
-                      "rounded-[16px]",
+                        ? "text-[#F5F5F4] shadow-[0_6px_18px_rgba(0,0,0,0.28)]"
+                        : "border border-white/[0.08] bg-[#232120]/90 text-[#F5F5F4] backdrop-blur-md",
+                      "rounded-[19px] md:rounded-[16px]",
                       isUser && !isFirstInGroup && "rounded-tr-[6px]",
-                      isUser && !isLastInGroup && "rounded-br-[6px]",
-                      isUser && isLastInGroup && "rounded-br-[6px]",
+                      isUser && "rounded-br-[6px]",
                       !isUser && !isFirstInGroup && "rounded-tl-[6px]",
-                      !isUser && !isLastInGroup && "rounded-bl-[6px]",
-                      !isUser && isLastInGroup && "rounded-bl-[6px]"
+                      !isUser && "rounded-bl-[6px]",
+                      msg.voiceNote && "min-h-[48px]"
                     )}
                     style={
                       isUser
@@ -621,7 +642,6 @@ export function ChatWorkspace() {
                     )}
                   </div>
 
-                  {/* Hover Actions */}
                   <div
                     className={cn(
                       "flex items-center gap-0.5 self-center opacity-0 transition-opacity group-hover:opacity-100",
@@ -667,7 +687,7 @@ export function ChatWorkspace() {
                         onClick={(e) => e.stopPropagation()}
                         className={cn(
                           "absolute -top-11 z-20 flex items-center gap-1 rounded-full border border-white/10 bg-[#222225] px-2 py-1 shadow-xl",
-                          isUser ? "right-0" : "left-9"
+                          isUser ? "right-0" : "left-0"
                         )}
                       >
                         {QUICK_REACTIONS.map((emoji) => (
@@ -690,11 +710,10 @@ export function ChatWorkspace() {
 
                 <div
                   className={cn(
-                    "mt-1 flex items-center gap-1.5 text-[11px] text-[#F5F5F7]/45 transition-opacity",
+                    "mt-1 flex items-center gap-1.5 text-[11px] text-[#8A8580] transition-opacity",
                     isLastInGroup
-                      ? "opacity-85"
-                      : "opacity-0 group-hover:opacity-85",
-                    !isUser && "ml-9",
+                      ? "opacity-90"
+                      : "opacity-0 group-hover:opacity-90",
                     msg.reactions && msg.reactions.length > 0 && "mt-3"
                   )}
                 >
@@ -710,20 +729,14 @@ export function ChatWorkspace() {
                   )}
                 </div>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
 
-          {/* Typing Indicator */}
+          {/* Typing Indicator (no avatar beside bubble) */}
           {isTyping && (
-            <div className="mt-4 flex items-end gap-2">
-              <PersonaAvatar
-                persona={persona}
-                state="thinking"
-                size="xs"
-                showPresence={false}
-              />
-              <div className="rounded-[20px] rounded-bl-[5px] border border-white/[0.07] bg-[#181818] px-4 py-3">
+            <div className="mt-[10px] flex items-end">
+              <div className="rounded-[19px] rounded-bl-[6px] border border-white/[0.08] bg-[#232120]/90 px-4 py-3 backdrop-blur-md">
                 <div className="flex items-center gap-1">
                   <span className="h-2 w-2 animate-bounce rounded-full bg-[#A8A29E] [animation-delay:-0.3s]" />
                   <span className="h-2 w-2 animate-bounce rounded-full bg-[#A8A29E] [animation-delay:-0.15s]" />
@@ -788,9 +801,9 @@ export function ChatWorkspace() {
         </AnimatePresence>
       </div>
 
-      {/* Floating Bottom Pill Composer (max 700px, height 44px, radius 22px) */}
-      <div className="px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1.5 sm:px-6">
-        <div className="relative mx-auto max-w-[700px]">
+      {/* Floating Glass Bottom Pill Composer (52px pill mobile, 12px side margin, 10px above safe area) */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 sm:px-6 md:pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="pointer-events-auto relative mx-auto max-w-[700px]">
           {/* Mobile Attachment Bottom Sheet with Drag Handle */}
           <AnimatePresence>
             {attachMenuOpen && (
@@ -810,7 +823,7 @@ export function ChatWorkspace() {
                   animate={{ y: 0 }}
                   exit={{ y: "100%" }}
                   transition={{ type: "tween", duration: 0.22 }}
-                  className="relative z-10 w-full rounded-t-3xl border-t border-white/[0.08] bg-[#181818] px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+                  className="glass-surface relative z-10 w-full rounded-t-3xl border-b-0 px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
                 >
                   <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/20" />
                   <div className="grid grid-cols-3 gap-3">
@@ -935,7 +948,7 @@ export function ChatWorkspace() {
               </Button>
             </div>
           ) : (
-            <div className="flex min-h-[44px] items-center gap-1.5 rounded-[22px] border border-white/[0.08] bg-[#1E1E22]/90 px-2 py-1 shadow-[0_8px_28px_rgba(0,0,0,0.45)] backdrop-blur-xl focus-within:border-white/20">
+            <div className="glass-pill flex min-h-[52px] items-center gap-1.5 rounded-full px-2 py-1 focus-within:border-white/25 md:min-h-[44px] md:rounded-[22px]">
               {/* Desktop Popover Attach Trigger */}
               <div className="hidden md:flex">
                 <Popover open={attachMenuOpen} onOpenChange={setAttachMenuOpen}>
@@ -953,7 +966,7 @@ export function ChatWorkspace() {
                     side="top"
                     align="start"
                     sideOffset={10}
-                    className="w-52 rounded-xl border border-white/[0.08] bg-[#181818] p-1.5 shadow-2xl"
+                    className="glass-surface w-52 rounded-2xl p-1.5"
                   >
                     <button
                       type="button"
@@ -1013,9 +1026,9 @@ export function ChatWorkspace() {
                   setAttachMenuOpen((o) => !o);
                 }}
                 aria-label="Attachment menu"
-                className="flex text-[#F5F5F7]/65 hover:bg-white/[0.08] hover:text-[#F5F5F7] md:hidden"
+                className="flex h-9 w-9 text-[#F5F5F4]/70 hover:bg-white/[0.08] hover:text-[#F5F5F4] md:hidden"
               >
-                <Plus className="h-[18px] w-[18px]" />
+                <Plus className="h-[22px] w-[22px]" />
               </Button>
 
               <textarea
@@ -1026,7 +1039,7 @@ export function ChatWorkspace() {
                 onKeyDown={handleKeyDown}
                 placeholder={`Message ${persona.name}…`}
                 aria-label={`Message ${persona.name}`}
-                className="max-h-[112px] flex-1 resize-none bg-transparent py-1 text-[14px] leading-snug text-[#F5F5F7] placeholder:text-[#F5F5F7]/42 focus:outline-none"
+                className="max-h-[112px] flex-1 resize-none bg-transparent py-1 text-[14px] leading-snug text-[#F5F5F4] placeholder:text-[#A8A29E] focus:outline-none"
               />
 
               {!input.trim() ? (
@@ -1035,19 +1048,19 @@ export function ChatWorkspace() {
                   size="icon-circle"
                   onClick={startRecording}
                   aria-label="Record voice note"
-                  className="text-[#F5F5F7]/65 hover:bg-white/[0.08] hover:text-[#F5F5F7]"
+                  className="h-9 w-9 text-[#F5F5F4]/70 hover:bg-white/[0.08] hover:text-[#F5F5F4] md:h-8 md:w-8"
                 >
-                  <Mic className="h-[18px] w-[18px]" />
+                  <Mic className="h-[22px] w-[22px] md:h-[18px] md:w-[18px]" />
                 </Button>
               ) : (
                 <Button
                   size="icon-circle"
                   onClick={handleSend}
                   aria-label="Send message"
-                  className="h-8 w-8 text-white"
+                  className="h-[38px] w-[38px] text-white md:h-8 md:w-8"
                   style={{ background: persona.bubbleGradient }}
                 >
-                  <ArrowUp className="h-4 w-4 stroke-[2.2]" />
+                  <ArrowUp className="h-[18px] w-[18px] stroke-[2.2] md:h-4 md:w-4" />
                 </Button>
               )}
             </div>
