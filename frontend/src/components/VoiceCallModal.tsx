@@ -181,15 +181,15 @@ export function VoiceCallModal() {
         )}
       </AnimatePresence>
 
-      {/* Minimized Floating Live Orb Pill (top-right under header, covers nothing) */}
+      {/* Minimized Floating Live Orb Pill (floating bottom-right, circular video) */}
       <AnimatePresence>
         {callStatus === "minimized" && (
           <motion.div
             key="minimized-call-orb"
-            initial={{ opacity: 0, y: -12, scale: 0.92 }}
+            initial={{ opacity: 0, y: 12, scale: 0.92 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -12, scale: 0.92 }}
-            className="fixed top-16 right-5 z-40 flex items-center gap-2.5 rounded-full border border-white/10 bg-[#181818]/95 py-1.5 pr-2 pl-2 text-[#F5F2EF] shadow-2xl backdrop-blur-md"
+            exit={{ opacity: 0, y: 12, scale: 0.92 }}
+            className="fixed right-4 bottom-20 z-40 flex items-center gap-2.5 rounded-full border border-white/10 bg-[#181818]/95 py-1.5 pr-2 pl-2 text-[#F5F2EF] shadow-2xl backdrop-blur-md sm:right-6 sm:bottom-24"
           >
             <button
               type="button"
@@ -197,7 +197,11 @@ export function VoiceCallModal() {
               className="flex items-center gap-2 text-left"
               aria-label={`Return to call with ${persona.name}`}
             >
-              <PersonaAvatar persona={persona} state="talking" size="xs" />
+              <PersonaAvatar
+                persona={persona}
+                state="talking"
+                size="md"
+              />
               <div className="pr-1">
                 <p className="text-xs font-semibold leading-none">
                   {persona.name}

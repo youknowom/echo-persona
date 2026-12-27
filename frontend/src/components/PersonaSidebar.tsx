@@ -4,8 +4,6 @@ import { useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search,
-  Plus,
-  Sparkles,
   PanelLeftClose,
   Heart,
   Users,
@@ -40,10 +38,6 @@ export function PersonaSidebar() {
   const setPersonaPanelOpen = useEchoStore((s) => s.setPersonaPanelOpen);
   const setSearchQuery = useEchoStore((s) => s.setSearchQuery);
   const setSearchFocused = useEchoStore((s) => s.setSearchFocused);
-  const setStudioOpen = useEchoStore((s) => s.setStudioOpen);
-  const triggerProactiveFollowUp = useEchoStore(
-    (s) => s.triggerProactiveFollowUp
-  );
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -56,9 +50,6 @@ export function PersonaSidebar() {
     }
   }, [searchFocused, personaPanelOpen, setSearchFocused]);
 
-  const activePersona =
-    personas.find((p) => p.id === activePersonaId) ?? personas[0];
-
   const filtered = personas.filter(
     (p) =>
       p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -69,7 +60,7 @@ export function PersonaSidebar() {
   );
 
   const panelContent = (
-    <div className="flex h-full w-[284px] flex-col bg-[#181818] text-[#F5F2EF]">
+    <div className="flex h-full w-full flex-col bg-[#181818] text-[#F5F2EF] md:w-[320px] lg:w-[340px]">
       {/* App Name + Tagline */}
       <div className="flex items-start justify-between border-b border-white/[0.07] px-4 py-3.5">
         <div>
@@ -128,7 +119,12 @@ export function PersonaSidebar() {
             <button
               key={persona.id}
               type="button"
-              onClick={() => setActivePersona(persona.id)}
+              onClick={() => {
+                setActivePersona(persona.id);
+                if (typeof window !== "undefined" && window.innerWidth < 768) {
+                  setPersonaPanelOpen(false);
+                }
+              }}
               className={cn(
                 "flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition-all focus-visible:outline-2 focus-visible:outline-white",
                 isActive
@@ -189,83 +185,23 @@ export function PersonaSidebar() {
           </p>
         )}
       </div>
-
-      {/* Follow-ups Card + Create Persona Button */}
-      <div className="space-y-2.5 border-t border-white/[0.07] p-3.5">
-        <div className="rounded-2xl border border-white/[0.07] bg-[#161616] p-3">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#F5F2EF]">
-              <Sparkles
-                className="h-3.5 w-3.5"
-                style={{ color: activePersona.accentColor }}
-              />
-              Proactive Follow-ups
-            </span>
-            <button
-              type="button"
-              onClick={triggerProactiveFollowUp}
-              className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[10px] font-medium text-[#F5F2EF] transition hover:bg-white/[0.15]"
-            >
-              Trigger
-            </button>
-          </div>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-[#A8A29E]">
-            <span>{activePersona.name}</span>{" "}
-            <span>checks in using pinned memories &amp; past chats.</span>
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setStudioOpen(true)}
-          className="flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold text-white transition hover:opacity-95 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-white"
-          style={{ backgroundColor: activePersona.accentColor }}
-        >
-          <Plus className="h-4 w-4" />
-          Create persona
-        </button>
-      </div>
     </div>
   );
 
   return (
     <>
-      {/* Desktop collapsible slider (>=760px) */}
+      {/* Desktop & Tablet collapsible slider (>=768px) */}
       <AnimatePresence initial={false}>
         {personaPanelOpen && (
           <motion.aside
             initial={{ width: 0, opacity: 0 }}
-            animate={{ width: 284, opacity: 1 }}
+            animate={{ width: "auto", opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={{ type: "spring", stiffness: 320, damping: 32 }}
             className="hidden h-full shrink-0 overflow-hidden border-r border-white/[0.07] md:block"
           >
             {panelContent}
           </motion.aside>
-        )}
-      </AnimatePresence>
-
-      {/* Mobile slide-over sheet (<760px) */}
-      <AnimatePresence>
-        {personaPanelOpen && (
-          <div className="fixed inset-0 z-40 flex md:hidden">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setPersonaPanelOpen(false)}
-              className="fixed inset-0 bg-black/60 backdrop-blur-xs"
-            />
-            <motion.aside
-              initial={{ x: -284 }}
-              animate={{ x: 0 }}
-              exit={{ x: -284 }}
-              transition={{ type: "spring", stiffness: 320, damping: 32 }}
-              className="relative z-10 h-full border-r border-white/[0.07] shadow-2xl"
-            >
-              {panelContent}
-            </motion.aside>
-          </div>
         )}
       </AnimatePresence>
     </>

@@ -8,8 +8,13 @@ import {
   KnowledgeFile,
   MemoryItem,
   Persona,
+  RelationshipType,
 } from "@/types/persona";
 import { SEED_PERSONAS } from "@/data/seedPersonas";
+import {
+  INITIAL_USER_SETTINGS,
+  UserSettingsState,
+} from "@/data/settingsMock";
 import { chatService } from "@/services/chatService";
 import { memoryService } from "@/services/memoryService";
 
@@ -23,6 +28,8 @@ export type RailSection =
 
 export type InspectorTab = "activity" | "voice" | "memory" | "files";
 
+export type MobileScreen = "list" | "chat" | "memories" | "calls" | "profile";
+
 export interface ToastItem {
   id: string;
   message: string;
@@ -34,30 +41,41 @@ interface EchoStoreState {
   avatarState: AvatarState;
   railSection: RailSection;
   inspectorTab: InspectorTab;
+  mobileScreen: MobileScreen;
+  mobileFilter: "all" | RelationshipType;
   personaPanelOpen: boolean;
   inspectorOpen: boolean;
   studioOpen: boolean;
+  settingsOpen: boolean;
+  shortcutsOpen: boolean;
   callStatus: "none" | "active" | "minimized";
   searchQuery: string;
   searchFocused: boolean;
   isTyping: boolean;
   streamingMessageId: string | null;
+  activePlayingVoiceId: string | null;
   pendingMemoryPrompt: string | null;
   toasts: ToastItem[];
+  userSettings: UserSettingsState;
 
   // Actions
   setActivePersona: (id: string) => void;
   setAvatarState: (state: AvatarState) => void;
   setRailSection: (section: RailSection) => void;
   setInspectorTab: (tab: InspectorTab) => void;
+  setMobileScreen: (screen: MobileScreen) => void;
+  setMobileFilter: (filter: "all" | RelationshipType) => void;
   togglePersonaPanel: () => void;
   setPersonaPanelOpen: (open: boolean) => void;
   toggleInspector: () => void;
   setInspectorOpen: (open: boolean) => void;
   setStudioOpen: (open: boolean) => void;
+  setSettingsOpen: (open: boolean) => void;
+  setShortcutsOpen: (open: boolean) => void;
   setCallStatus: (status: "none" | "active" | "minimized") => void;
   setSearchQuery: (q: string) => void;
   setSearchFocused: (focused: boolean) => void;
+  setActivePlayingVoiceId: (id: string | null) => void;
   addToast: (message: string) => void;
   dismissToast: (id: string) => void;
 
@@ -86,6 +104,13 @@ interface EchoStoreState {
   addFile: (file: KnowledgeFile) => void;
   addSkill: (skill: string) => void;
   createPersona: (persona: Persona) => void;
+  updateUserSettings: (
+    updater: (prev: UserSettingsState) => UserSettingsState
+  ) => void;
+  setThemeAccentColor: (color: string) => void;
+  clearAllMemories: () => void;
+  deleteVoiceForPersona: (personaId: string) => void;
+  resetDemoData: () => void;
 }
 
 export const useEchoStore = create<EchoStoreState>()(
@@ -96,16 +121,22 @@ export const useEchoStore = create<EchoStoreState>()(
       avatarState: "idle",
       railSection: "chat",
       inspectorTab: "activity",
+      mobileScreen: "list",
+      mobileFilter: "all",
       personaPanelOpen: true,
-      inspectorOpen: true,
+      inspectorOpen: false,
       studioOpen: false,
+      settingsOpen: false,
+      shortcutsOpen: false,
       callStatus: "none",
       searchQuery: "",
       searchFocused: false,
       isTyping: false,
       streamingMessageId: null,
+      activePlayingVoiceId: null,
       pendingMemoryPrompt: null,
       toasts: [],
+      userSettings: INITIAL_USER_SETTINGS,
 
       setActivePersona: (id) =>
         set((s) => ({
@@ -117,11 +148,24 @@ export const useEchoStore = create<EchoStoreState>()(
           ),
         })),
 
-      setAvatarState: (avatarState) => set({ avatarState }),
+      setAvatarState: (avatarState) => {
+        set({ avatarState });
+        if (avatarState === "happy") {
+          setTimeout(() => {
+            if (get().avatarState === "happy") {
+              set({ avatarState: "idle" });
+            }
+          }, 2500);
+        }
+      },
 
       setRailSection: (railSection) => set({ railSection }),
 
       setInspectorTab: (inspectorTab) => set({ inspectorTab }),
+
+      setMobileScreen: (mobileScreen) => set({ mobileScreen }),
+
+      setMobileFilter: (mobileFilter) => set({ mobileFilter }),
 
       togglePersonaPanel: () =>
         set((s) => ({ personaPanelOpen: !s.personaPanelOpen })),
@@ -134,11 +178,18 @@ export const useEchoStore = create<EchoStoreState>()(
 
       setStudioOpen: (studioOpen) => set({ studioOpen }),
 
+      setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+
+      setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
+
       setCallStatus: (callStatus) => set({ callStatus }),
 
       setSearchQuery: (searchQuery) => set({ searchQuery }),
 
       setSearchFocused: (searchFocused) => set({ searchFocused }),
+
+      setActivePlayingVoiceId: (activePlayingVoiceId) =>
+        set({ activePlayingVoiceId }),
 
       addToast: (message) => {
         const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -156,9 +207,10 @@ export const useEchoStore = create<EchoStoreState>()(
         const persona = personas.find((p) => p.id === activePersonaId);
         if (!persona) return;
 
-        const now = new Date().toLocaleTimeString([], {
+        const now = new Date().toLocaleTimeString("en-US", {
           hour: "numeric",
           minute: "2-digit",
+          hour12: true,
         });
 
         const userMsg: ChatMessage = {
@@ -187,6 +239,7 @@ export const useEchoStore = create<EchoStoreState>()(
         set((s) => ({
           avatarState: "thinking",
           isTyping: true,
+          activePlayingVoiceId: null,
           pendingMemoryPrompt: shouldPrompt ? text : s.pendingMemoryPrompt,
           personas: s.personas.map((p) =>
             p.id === activePersonaId
@@ -200,9 +253,10 @@ export const useEchoStore = create<EchoStoreState>()(
         // Brief thinking pause before streaming reply token-by-token
         setTimeout(() => {
           const replyId = `p-${Date.now()}`;
-          const replyTime = new Date().toLocaleTimeString([], {
+          const replyTime = new Date().toLocaleTimeString("en-US", {
             hour: "numeric",
             minute: "2-digit",
+            hour12: true,
           });
 
           set((s) => ({
@@ -257,9 +311,10 @@ export const useEchoStore = create<EchoStoreState>()(
         if (!persona) return;
 
         const followUp = chatService.generateProactiveFollowUp(persona);
-        const now = new Date().toLocaleTimeString([], {
+        const now = new Date().toLocaleTimeString("en-US", {
           hour: "numeric",
           minute: "2-digit",
+          hour12: true,
         });
 
         set((s) => ({
@@ -325,7 +380,7 @@ export const useEchoStore = create<EchoStoreState>()(
               : p
           ),
         }));
-        setTimeout(() => set({ avatarState: "idle" }), 1600);
+        setTimeout(() => set({ avatarState: "idle" }), 2500);
       },
 
       confirmSavePendingMemory: () => {
@@ -494,18 +549,64 @@ export const useEchoStore = create<EchoStoreState>()(
         set((s) => ({
           personas: [persona, ...s.personas],
           activePersonaId: persona.id,
+          mobileScreen: "chat",
           studioOpen: false,
           avatarState: persona.relationship === "memorial" ? "idle" : "happy",
         }));
         get().addToast(`Created ${persona.name}`);
         setTimeout(() => set({ avatarState: "idle" }), 1800);
       },
+
+      updateUserSettings: (updater) =>
+        set((s) => ({ userSettings: updater(s.userSettings) })),
+
+      setThemeAccentColor: (color) =>
+        set((s) => ({
+          userSettings: {
+            ...s.userSettings,
+            appearance: { ...s.userSettings.appearance, accentColor: color },
+          },
+          personas: s.personas.map((p) =>
+            p.id === s.activePersonaId ? { ...p, accentColor: color } : p
+          ),
+        })),
+
+      clearAllMemories: () =>
+        set((s) => ({
+          personas: s.personas.map((p) => ({ ...p, memories: [] })),
+        })),
+
+      deleteVoiceForPersona: (personaId) =>
+        set((s) => ({
+          personas: s.personas.map((p) =>
+            p.id === personaId
+              ? {
+                  ...p,
+                  voiceCloned: false,
+                  voiceLabel: "Studio Voice (Default)",
+                  consentVerifiedAt: undefined,
+                }
+              : p
+          ),
+        })),
+
+      resetDemoData: () => {
+        set({
+          personas: SEED_PERSONAS,
+          activePersonaId: SEED_PERSONAS[0].id,
+          avatarState: "idle",
+          pendingMemoryPrompt: null,
+          activePlayingVoiceId: null,
+          userSettings: INITIAL_USER_SETTINGS,
+        });
+      },
     }),
     {
-      name: "echo-persona-v2",
+      name: "echo-persona-v3",
       partialize: (state) => ({
         personas: state.personas,
         activePersonaId: state.activePersonaId,
+        userSettings: state.userSettings,
       }),
     }
   )

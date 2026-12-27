@@ -6,8 +6,8 @@ export const SEED_PERSONAS: Persona[] = [
     name: "Aarohi",
     tagline: "Virtual Partner • Warm & playful",
     relationship: "partner",
-    accentColor: "#D96B82",
-    avatarUrl: "/avatars/aarohi.jpg",
+    accentColor: "#E8A0B4",
+    avatarUrl: "/avatar/portrait.png",
     appearance: {
       skinTone: "#E6B89C",
       hairColor: "#23191E",

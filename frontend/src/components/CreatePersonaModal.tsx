@@ -56,11 +56,13 @@ const TYPE_CARDS: {
 const AVATAR_PRESETS: {
   id: string;
   label: string;
+  avatarUrl: string;
   appearance: AvatarAppearance;
 }[] = [
   {
     id: "preset-1",
-    label: "Wavy & Warm",
+    label: "Aarohi",
+    avatarUrl: "/avatar/portrait.png",
     appearance: {
       skinTone: "#E6B89C",
       hairColor: "#23191E",
@@ -72,7 +74,8 @@ const AVATAR_PRESETS: {
   },
   {
     id: "preset-2",
-    label: "Tousled",
+    label: "Kabir",
+    avatarUrl: "/avatars/kabir.jpg",
     appearance: {
       skinTone: "#D9A382",
       hairColor: "#1C1917",
@@ -84,7 +87,8 @@ const AVATAR_PRESETS: {
   },
   {
     id: "preset-3",
-    label: "Bob & Glasses",
+    label: "Meera",
+    avatarUrl: "/avatars/meera.jpg",
     appearance: {
       skinTone: "#E0AE8E",
       hairColor: "#27212B",
@@ -96,7 +100,8 @@ const AVATAR_PRESETS: {
   },
   {
     id: "preset-4",
-    label: "Silver Classic",
+    label: "Dada Ji",
+    avatarUrl: "/avatars/dadaji.jpg",
     appearance: {
       skinTone: "#D6A88A",
       hairColor: "#D6D3D1",
@@ -123,6 +128,8 @@ export function CreatePersonaModal() {
   const [humor, setHumor] = useState(72);
   const [curiosity, setCuriosity] = useState(88);
   const [voiceSampleAttached, setVoiceSampleAttached] = useState(true);
+  const [photoUploaded, setPhotoUploaded] = useState(false);
+  const [consentChecked, setConsentChecked] = useState(false);
   const [touchedName, setTouchedName] = useState(false);
 
   const selectedCard =
@@ -138,7 +145,7 @@ export function CreatePersonaModal() {
     tagline: selectedCard.label,
     relationship,
     accentColor: selectedCard.defaultAccent,
-    avatarUrl: "",
+    avatarUrl: selectedPreset.avatarUrl,
     appearance: selectedPreset.appearance,
     unreadCount: 0,
     voiceCloned: voiceSampleAttached,
@@ -163,9 +170,10 @@ export function CreatePersonaModal() {
     const cleanName = name.trim();
     const cleanPhrase =
       catchphrase.trim() || "Batao, aaj din kaisa raha tumhara?";
-    const nowTime = new Date().toLocaleTimeString([], {
+    const nowTime = new Date().toLocaleTimeString("en-US", {
       hour: "numeric",
       minute: "2-digit",
+      hour12: true,
     });
 
     const newPersona: Persona = {
@@ -176,7 +184,7 @@ export function CreatePersonaModal() {
       }`,
       relationship,
       accentColor: selectedCard.defaultAccent,
-      avatarUrl: "",
+      avatarUrl: selectedPreset.avatarUrl,
       appearance: selectedPreset.appearance,
       unreadCount: 0,
       voiceCloned: voiceSampleAttached,
@@ -243,23 +251,23 @@ export function CreatePersonaModal() {
       {studioOpen && (
         <div
           key="persona-studio-backdrop"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center md:p-4"
         >
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setStudioOpen(false)}
-            className="fixed inset-0 bg-black/70 backdrop-blur-xs"
+            className="fixed inset-0 hidden bg-black/70 backdrop-blur-xs md:block"
           />
 
           <motion.form
             onSubmit={handleSubmit}
-            initial={{ opacity: 0, scale: 0.96, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 10 }}
-            transition={{ type: "spring", stiffness: 340, damping: 28 }}
-            className="relative z-10 w-full max-w-lg overflow-hidden rounded-3xl border border-white/[0.08] bg-[#181818] text-[#F5F2EF] shadow-2xl"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            transition={{ type: "tween", duration: 0.22 }}
+            className="relative z-10 flex h-[100dvh] w-full flex-col overflow-hidden bg-[#181818] text-[#F5F2EF] shadow-2xl md:h-auto md:max-h-[90dvh] md:max-w-lg md:rounded-3xl md:border md:border-white/[0.08]"
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/[0.07] px-6 py-4">
@@ -279,24 +287,27 @@ export function CreatePersonaModal() {
               </button>
             </div>
 
-            <div className="max-h-[75vh] space-y-4 overflow-y-auto p-6">
+            <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
               {/* Live Avatar Preview + Avatar Picker */}
-              <div className="flex items-center gap-4 rounded-2xl border border-white/[0.07] bg-[#161616] p-4">
-                <PersonaAvatar
-                  persona={previewPersona}
-                  state="idle"
-                  size="md"
-                  showPresence={relationship !== "memorial"}
-                />
+              <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.07] bg-[#161616] p-3.5 sm:flex-row sm:items-center sm:gap-4 sm:p-4">
+                <div className="flex justify-center sm:justify-start">
+                  <PersonaAvatar
+                    persona={previewPersona}
+                    state="idle"
+                    size="studio"
+                    showPresence={relationship !== "memorial"}
+                  />
+                </div>
                 <div className="min-w-0 flex-1">
                   <p className="mb-2 text-xs font-medium text-[#A8A29E]">
                     Choose Character Look
                   </p>
-                  <div className="grid grid-cols-4 gap-1.5">
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                     {AVATAR_PRESETS.map((preset) => {
                       const active = selectedPresetId === preset.id;
                       const miniPersona: Persona = {
                         ...previewPersona,
+                        avatarUrl: preset.avatarUrl,
                         appearance: preset.appearance,
                       };
                       return (
@@ -332,7 +343,7 @@ export function CreatePersonaModal() {
                 <p className="mb-2 text-xs font-medium text-[#A8A29E]">
                   Relationship Type
                 </p>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {TYPE_CARDS.map((card) => {
                     const Icon = card.icon;
                     const active = relationship === card.id;
@@ -491,21 +502,51 @@ export function CreatePersonaModal() {
                   {voiceSampleAttached && <Check className="h-3 w-3" />}
                 </span>
               </button>
+              {/* Photo Upload + Consent */}
+              <div className="space-y-2 rounded-2xl border border-white/[0.07] bg-[#161616] p-3.5">
+                <button
+                  type="button"
+                  onClick={() => setPhotoUploaded((p) => !p)}
+                  className="flex min-h-[44px] w-full items-center justify-between text-left"
+                >
+                  <span className="text-xs font-medium text-[#F5F2EF]">
+                    {photoUploaded
+                      ? "Reference photo attached (portrait_ref.png)"
+                      : "Upload reference photo (optional)"}
+                  </span>
+                  <span className="text-xs font-medium text-[#A8A29E]">
+                    {photoUploaded ? "Attached" : "Browse"}
+                  </span>
+                </button>
+                <label className="flex items-start gap-2.5 text-xs text-[#A8A29E]">
+                  <input
+                    type="checkbox"
+                    checked={consentChecked}
+                    onChange={(e) => setConsentChecked(e.target.checked)}
+                    className="mt-0.5 h-4 w-4"
+                    style={{ accentColor: selectedCard.defaultAccent }}
+                  />
+                  <span>
+                    I confirm consent or family stewardship for this voice and
+                    likeness.
+                  </span>
+                </label>
+              </div>
             </div>
 
-            {/* Footer */}
-            <div className="flex items-center justify-end gap-2 border-t border-white/[0.07] px-6 py-4">
+            {/* Sticky Footer */}
+            <div className="flex items-center justify-end gap-2 border-t border-white/[0.07] bg-[#181818] px-4 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-6">
               <button
                 type="button"
                 onClick={() => setStudioOpen(false)}
-                className="rounded-xl px-4 py-2 text-xs font-medium text-[#A8A29E] hover:bg-white/[0.06] hover:text-[#F5F2EF]"
+                className="min-h-[44px] rounded-xl px-4 text-xs font-medium text-[#A8A29E] hover:bg-white/[0.06] hover:text-[#F5F2EF]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                disabled={!isNameValid}
-                className="rounded-xl px-5 py-2 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={!isNameValid || !consentChecked}
+                className="min-h-[44px] rounded-xl px-5 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                 style={{ backgroundColor: selectedCard.defaultAccent }}
               >
                 Create &amp; Open Chat

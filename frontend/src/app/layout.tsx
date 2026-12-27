@@ -33,7 +33,7 @@ export default function RootLayout({
       lang="en"
       className={`${inter.variable} ${jakarta.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="h-full overflow-hidden bg-[#141414] font-sans text-[#F5F2EF] selection:bg-[#F43F5E]/30">
+      <body className="h-full overflow-hidden bg-[#101012] font-sans text-[#F5F5F7] selection:bg-[#E8A0B4]/30">
         {children}
       </body>
     </html>
