@@ -117,6 +117,7 @@ export const personas = pgTable(
     systemPromptOverride: text("system_prompt_override"),
     memoryEnabled: boolean("memory_enabled").notNull().default(true),
     proactiveEnabled: boolean("proactive_enabled").notNull().default(true),
+    voiceNoteReplies: boolean("voice_note_replies").notNull().default(true),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -285,11 +286,14 @@ export const memories = pgTable(
     personaId: uuid("persona_id")
       .notNull()
       .references(() => personas.id, { onDelete: "cascade" }),
-    type: text("type").notNull().default("episodic"), // episodic | semantic | preference
+    type: text("type").notNull().default("episodic"), // episodic | semantic | emotional | relational | procedural | preference
     category: text("category").notNull().default("event"), // preference | event | person | habit
     content: text("content").notNull(),
     embedding: vector("embedding", { dimensions: 1536 }),
     importance: doublePrecision("importance").notNull().default(0.6),
+    importanceScore: integer("importance_score").notNull().default(6),
+    emotionTag: text("emotion_tag"),
+    isConsolidated: boolean("is_consolidated").notNull().default(false),
     pinned: boolean("pinned").notNull().default(false),
     source: text("source").notNull().default("Chat"),
     sourceMessageId: uuid("source_message_id").references(() => messages.id, {
@@ -461,6 +465,44 @@ export const exportJobs = pgTable(
     completedAt: timestamp("completed_at", { withTimezone: true }),
   },
   (t) => [index("export_jobs_owner_idx").on(t.ownerId)]
+);
+
+export const personaSouls = pgTable(
+  "persona_souls",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    personaId: uuid("persona_id")
+      .notNull()
+      .references(() => personas.id, { onDelete: "cascade" }),
+    version: integer("version").notNull().default(1),
+    soulJson: jsonb("soul_json").$type<Record<string, unknown>>().notNull(),
+    renderedPrompt: text("rendered_prompt").notNull(),
+    changeNote: text("change_note").notNull().default("Initial Soul created"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("persona_souls_persona_ver_idx").on(t.personaId, t.version)]
+);
+
+export const memoryConsolidations = pgTable(
+  "memory_consolidations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    personaId: uuid("persona_id")
+      .notNull()
+      .references(() => personas.id, { onDelete: "cascade" }),
+    summary: text("summary").notNull(),
+    mergedCount: integer("merged_count").notNull().default(0),
+    decayedCount: integer("decayed_count").notNull().default(0),
+    promotedCount: integer("promoted_count").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("memory_consolidations_persona_idx").on(t.personaId, t.createdAt)]
 );
 
 export const auditLog = pgTable(

@@ -189,7 +189,8 @@ export function LeftIconRail() {
             side="right"
             align="end"
             sideOffset={12}
-            className="glass-pill w-[232px] overflow-hidden rounded-2xl p-1 text-[#F5F5F7]"
+            collisionPadding={12}
+            className="glass-pill max-h-[calc(100dvh-24px)] w-[248px] overflow-y-auto rounded-2xl p-1 text-[#F5F5F7]"
           >
             {/* User Identity Header Row */}
             <div className="flex items-center gap-2.5 px-2.5 py-2">

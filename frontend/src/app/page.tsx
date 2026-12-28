@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEchoStore } from "@/store/useEchoStore";
+import { LandingPage } from "@/components/LandingPage";
 import { AuthScreen } from "@/components/AuthScreen";
 import { UpgradePromptDialog } from "@/components/UpgradePromptDialog";
 import { LeftIconRail } from "@/components/LeftIconRail";
@@ -28,6 +29,7 @@ export default function Home() {
   const dismissToast = useEchoStore((s) => s.dismissToast);
   const mobileScreen = useEchoStore((s) => s.mobileScreen);
   const personas = useEchoStore((s) => s.personas);
+  const [authView, setAuthView] = useState<"landing" | "login" | "register">("landing");
 
   useEffect(() => {
     void bootstrapSession();
@@ -45,7 +47,16 @@ export default function Home() {
         </div>
       )}
 
-      {authStatus === "unauthenticated" && <AuthScreen />}
+      {authStatus === "unauthenticated" &&
+        (authView === "landing" ? (
+          <LandingPage onOpenAuth={(mode) => setAuthView(mode)} />
+        ) : (
+          <AuthScreen
+            key={authView}
+            initialMode={authView}
+            onBack={() => setAuthView("landing")}
+          />
+        ))}
 
       {authStatus === "authenticated" && (
         <>

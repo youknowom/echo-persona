@@ -1,6 +1,14 @@
 import crypto from "node:crypto";
 import type { EnvConfig } from "../../config/env.js";
 
+export class ProviderRateLimitError extends Error {
+  public readonly status = 429;
+  constructor(public readonly provider: string, detail?: string) {
+    super(`${provider} rate limit (429)${detail ? `: ${detail}` : ""}`);
+    this.name = "ProviderRateLimitError";
+  }
+}
+
 export interface ChatPromptMessage {
   role: "system" | "user" | "assistant";
   content: string;
@@ -35,8 +43,10 @@ export interface LlmProvider {
     items: Array<{
       content: string;
       category: "preference" | "event" | "person" | "habit";
-      type: "episodic" | "semantic" | "preference";
+      type: "episodic" | "semantic" | "emotional" | "relational" | "procedural" | "preference";
       importance: number;
+      importanceScore?: number;
+      emotionTag?: string;
     }>;
     promptTokens: number;
     completionTokens: number;
@@ -217,7 +227,11 @@ export class OpenAiLlmProvider implements LlmProvider {
     });
 
     if (!res.ok || !res.body) {
-      throw new Error(`OpenAI API error: ${res.status} ${await res.text()}`);
+      const bodyText = await res.text().catch(() => "");
+      if (res.status === 429) {
+        throw new ProviderRateLimitError(this.name, bodyText.slice(0, 200));
+      }
+      throw new Error(`OpenAI API error: ${res.status} ${bodyText}`);
     }
 
     const reader = res.body.getReader();
@@ -301,6 +315,358 @@ export class OpenAiLlmProvider implements LlmProvider {
       : [];
     return {
       items: safeItems,
+      promptTokens: json.usage?.prompt_tokens ?? 0,
+      completionTokens: json.usage?.completion_tokens ?? 0,
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 1b. Free-Tier LLM Providers: Google Gemini & Groq (OpenAI-compatible)
+// ---------------------------------------------------------------------------
+
+export function parseExtractedMemoriesJson(rawContent: string): Array<{
+  content: string;
+  category: "preference" | "event" | "person" | "habit";
+  type: "episodic" | "semantic" | "emotional" | "relational" | "procedural" | "preference";
+  importance: number;
+  importanceScore: number;
+  emotionTag: string;
+}> {
+  const cleaned = rawContent
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    return [];
+  }
+
+  const candidateArray = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === "object" && Array.isArray((parsed as { items?: unknown }).items)
+      ? ((parsed as { items: unknown[] }).items)
+      : [];
+
+  const validCategories = new Set(["preference", "event", "person", "habit"]);
+  const validTypes = new Set([
+    "episodic",
+    "semantic",
+    "emotional",
+    "relational",
+    "procedural",
+    "preference",
+  ]);
+
+  return candidateArray
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+    .map((item) => {
+      const content = String(item.content ?? "").trim().slice(0, 280);
+      const rawCat = String(item.category ?? "event");
+      const rawType = String(item.type ?? "episodic");
+      const rawScore = Number(item.importanceScore);
+      const rawImp = Number(item.importance);
+      const importanceScore = Number.isFinite(rawScore)
+        ? Math.round(Math.min(10, Math.max(1, rawScore)))
+        : Number.isFinite(rawImp)
+          ? Math.round(Math.min(10, Math.max(1, rawImp * 10)))
+          : 7;
+      const emotionTag = String(item.emotionTag ?? "neutral").trim().slice(0, 24) || "neutral";
+      return {
+        content,
+        category: (validCategories.has(rawCat) ? rawCat : "event") as
+          | "preference"
+          | "event"
+          | "person"
+          | "habit",
+        type: (validTypes.has(rawType) ? rawType : "episodic") as
+          | "episodic"
+          | "semantic"
+          | "emotional"
+          | "relational"
+          | "procedural"
+          | "preference",
+        importance: Number((importanceScore / 10).toFixed(2)),
+        importanceScore,
+        emotionTag,
+      };
+    })
+    .filter((item) => item.content.length >= 4);
+}
+
+export function buildGeminiRequestBody(messages: ChatPromptMessage[], temperature = 0.75) {
+  const systemText = messages
+    .filter((m) => m.role === "system")
+    .map((m) => m.content)
+    .join("\n\n---\n\n");
+
+  const contents = messages
+    .filter((m) => m.role !== "system")
+    .map((m) => ({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [{ text: m.content }],
+    }));
+
+  return {
+    ...(systemText ? { system_instruction: { parts: [{ text: systemText }] } } : {}),
+    contents: contents.length > 0 ? contents : [{ role: "user", parts: [{ text: "Hello" }] }],
+    generationConfig: {
+      temperature,
+    },
+  };
+}
+
+export class GeminiLlmProvider implements LlmProvider {
+  public readonly name = "gemini";
+  public readonly model: string;
+
+  constructor(private readonly apiKey: string, model: string) {
+    this.model = model;
+  }
+
+  async streamChatCompletion(input: LlmStreamInput): Promise<LlmCompletionResult> {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      this.model
+    )}:streamGenerateContent?alt=sse`;
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": this.apiKey,
+      },
+      body: JSON.stringify(buildGeminiRequestBody(input.messages, 0.75)),
+    });
+
+    if (!res.ok || !res.body) {
+      const bodyText = await res.text().catch(() => "");
+      if (res.status === 429) {
+        throw new ProviderRateLimitError(this.name, bodyText.slice(0, 200));
+      }
+      throw new Error(`Gemini API error: ${res.status} ${bodyText}`);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let fullText = "";
+    let promptTokens = 0;
+    let completionTokens = 0;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+
+      for (const line of lines) {
+        const clean = line.trim();
+        if (!clean.startsWith("data:")) continue;
+        const dataStr = clean.slice(5).trim();
+        if (!dataStr || dataStr === "[DONE]") continue;
+
+        let chunk: {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+        };
+        try {
+          chunk = JSON.parse(dataStr);
+        } catch {
+          continue;
+        }
+
+        const parts = chunk.candidates?.[0]?.content?.parts ?? [];
+        for (const part of parts) {
+          if (part.text) {
+            fullText += part.text;
+            await input.onToken(part.text);
+          }
+        }
+        if (chunk.usageMetadata) {
+          promptTokens = chunk.usageMetadata.promptTokenCount ?? promptTokens;
+          completionTokens = chunk.usageMetadata.candidatesTokenCount ?? completionTokens;
+        }
+      }
+    }
+
+    return {
+      text: fullText,
+      model: this.model,
+      provider: this.name,
+      promptTokens: promptTokens || Math.ceil(JSON.stringify(input.messages).length / 4),
+      completionTokens: completionTokens || Math.ceil(fullText.length / 4),
+      costMicroUsd: 0,
+    };
+  }
+
+  async extractJsonMemories(input: { prompt: string; userMessage: string }) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      this.model
+    )}:generateContent`;
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": this.apiKey,
+      },
+      body: JSON.stringify({
+        system_instruction: {
+          parts: [
+            {
+              text: `${input.prompt}\nWrap output inside {"items": [{"content": "...", "category": "preference|event|person|habit", "type": "episodic|semantic|preference", "importance": 0.8}]}.`,
+            },
+          ],
+        },
+        contents: [{ role: "user", parts: [{ text: input.userMessage }] }],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: "application/json",
+        },
+      }),
+    });
+
+    if (!res.ok) {
+      if (res.status === 429) {
+        throw new ProviderRateLimitError(this.name);
+      }
+      return { items: [], promptTokens: 0, completionTokens: 0 };
+    }
+
+    const json = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+    };
+    const rawContent = json.candidates?.[0]?.content?.parts?.[0]?.text ?? '{"items":[]}';
+    return {
+      items: parseExtractedMemoriesJson(rawContent),
+      promptTokens: json.usageMetadata?.promptTokenCount ?? 0,
+      completionTokens: json.usageMetadata?.candidatesTokenCount ?? 0,
+    };
+  }
+}
+
+export class GroqLlmProvider implements LlmProvider {
+  public readonly name = "groq";
+  public readonly model: string;
+
+  constructor(private readonly apiKey: string, model: string) {
+    this.model = model;
+  }
+
+  async streamChatCompletion(input: LlmStreamInput): Promise<LlmCompletionResult> {
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${this.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: this.model,
+        messages: input.messages,
+        stream: true,
+        stream_options: { include_usage: true },
+        temperature: 0.75,
+      }),
+    });
+
+    if (!res.ok || !res.body) {
+      const bodyText = await res.text().catch(() => "");
+      if (res.status === 429) {
+        throw new ProviderRateLimitError(this.name, bodyText.slice(0, 200));
+      }
+      throw new Error(`Groq API error: ${res.status} ${bodyText}`);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let fullText = "";
+    let promptTokens = 0;
+    let completionTokens = 0;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+
+      for (const line of lines) {
+        const clean = line.trim();
+        if (!clean.startsWith("data:")) continue;
+        const dataStr = clean.slice(5).trim();
+        if (dataStr === "[DONE]") continue;
+        let chunk: {
+          choices?: Array<{ delta?: { content?: string } }>;
+          usage?: { prompt_tokens?: number; completion_tokens?: number };
+        };
+        try {
+          chunk = JSON.parse(dataStr);
+        } catch {
+          continue;
+        }
+        const delta = chunk.choices?.[0]?.delta?.content;
+        if (delta) {
+          fullText += delta;
+          await input.onToken(delta);
+        }
+        if (chunk.usage) {
+          promptTokens = chunk.usage.prompt_tokens ?? promptTokens;
+          completionTokens = chunk.usage.completion_tokens ?? completionTokens;
+        }
+      }
+    }
+
+    return {
+      text: fullText,
+      model: this.model,
+      provider: this.name,
+      promptTokens: promptTokens || Math.ceil(JSON.stringify(input.messages).length / 4),
+      completionTokens: completionTokens || Math.ceil(fullText.length / 4),
+      costMicroUsd: 0,
+    };
+  }
+
+  async extractJsonMemories(input: { prompt: string; userMessage: string }) {
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${this.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: this.model,
+        response_format: { type: "json_object" },
+        temperature: 0.2,
+        messages: [
+          {
+            role: "system",
+            content: `${input.prompt}\nWrap output inside {"items": [{"content": "...", "category": "preference|event|person|habit", "type": "episodic|semantic|preference", "importance": 0.8}]}.`,
+          },
+          { role: "user", content: input.userMessage },
+        ],
+      }),
+    });
+
+    if (!res.ok) {
+      if (res.status === 429) {
+        throw new ProviderRateLimitError(this.name);
+      }
+      return { items: [], promptTokens: 0, completionTokens: 0 };
+    }
+    const json = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
+    };
+    const rawContent = json.choices?.[0]?.message?.content ?? '{"items":[]}';
+    return {
+      items: parseExtractedMemoriesJson(rawContent),
       promptTokens: json.usage?.prompt_tokens ?? 0,
       completionTokens: json.usage?.completion_tokens ?? 0,
     };
@@ -597,16 +963,125 @@ export interface AiProviders {
   call: CallProvider;
 }
 
+export function l2Normalize(vec: number[]): number[] {
+  let norm = 0;
+  for (let i = 0; i < vec.length; i += 1) norm += vec[i] * vec[i];
+  const mag = Math.sqrt(norm) || 1;
+  return vec.map((v) => Number((v / mag).toFixed(6)));
+}
+
+export class GeminiEmbeddingProvider implements EmbeddingProvider {
+  public readonly name = "gemini";
+  public readonly model: string;
+
+  constructor(private readonly apiKey: string, model: string) {
+    this.model = model;
+  }
+
+  async embed(text: string): Promise<{ vector: number[]; tokens: number; costMicroUsd: number }> {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      this.model
+    )}:embedContent`;
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": this.apiKey,
+      },
+      body: JSON.stringify({
+        content: { parts: [{ text }] },
+        outputDimensionality: EMBEDDING_DIMS,
+      }),
+    });
+
+    if (!res.ok) {
+      if (res.status === 429) {
+        throw new ProviderRateLimitError(this.name);
+      }
+      throw new Error(`Gemini Embeddings error: ${res.status} ${await res.text().catch(() => "")}`);
+    }
+
+    const json = (await res.json()) as {
+      embedding?: { values?: number[] };
+    };
+    const rawValues = json.embedding?.values ?? [];
+    if (rawValues.length !== EMBEDDING_DIMS) {
+      throw new Error(
+        `Gemini Embeddings returned ${rawValues.length} dimensions, expected ${EMBEDDING_DIMS}`
+      );
+    }
+
+    return {
+      vector: l2Normalize(rawValues),
+      tokens: Math.max(1, Math.ceil(text.length / 4)),
+      costMicroUsd: 0,
+    };
+  }
+}
+
 export function createAiProviders(env: EnvConfig): AiProviders {
+  let llm: LlmProvider;
+  switch (env.LLM_PROVIDER) {
+    case "gemini":
+      if (!env.GEMINI_API_KEY.trim()) {
+        throw new Error(
+          "LLM_PROVIDER=gemini requires GEMINI_API_KEY to be set in backend/.env"
+        );
+      }
+      llm = new GeminiLlmProvider(env.GEMINI_API_KEY.trim(), env.GEMINI_MODEL);
+      break;
+    case "groq":
+      if (!env.GROQ_API_KEY.trim()) {
+        throw new Error(
+          "LLM_PROVIDER=groq requires GROQ_API_KEY to be set in backend/.env"
+        );
+      }
+      llm = new GroqLlmProvider(env.GROQ_API_KEY.trim(), env.GROQ_MODEL);
+      break;
+    case "openai":
+      if (!env.OPENAI_API_KEY.trim()) {
+        throw new Error(
+          "LLM_PROVIDER=openai requires OPENAI_API_KEY to be set in backend/.env"
+        );
+      }
+      llm = new OpenAiLlmProvider(env.OPENAI_API_KEY.trim(), env.OPENAI_LLM_MODEL);
+      break;
+    default:
+      llm = new MockLlmProvider();
+  }
+
+  let embedding: EmbeddingProvider;
+  switch (env.EMBEDDING_PROVIDER) {
+    case "gemini":
+      if (!env.GEMINI_API_KEY.trim()) {
+        throw new Error(
+          "EMBEDDING_PROVIDER=gemini requires GEMINI_API_KEY to be set in backend/.env"
+        );
+      }
+      embedding = new GeminiEmbeddingProvider(
+        env.GEMINI_API_KEY.trim(),
+        env.GEMINI_EMBEDDING_MODEL
+      );
+      break;
+    case "openai":
+      if (!env.OPENAI_API_KEY.trim()) {
+        throw new Error(
+          "EMBEDDING_PROVIDER=openai requires OPENAI_API_KEY to be set in backend/.env"
+        );
+      }
+      embedding = new OpenAiEmbeddingProvider(
+        env.OPENAI_API_KEY.trim(),
+        env.OPENAI_EMBEDDING_MODEL
+      );
+      break;
+    default:
+      embedding = new MockEmbeddingProvider();
+  }
+
   return {
-    llm:
-      env.LLM_PROVIDER === "openai" && env.OPENAI_API_KEY
-        ? new OpenAiLlmProvider(env.OPENAI_API_KEY, env.OPENAI_LLM_MODEL)
-        : new MockLlmProvider(),
-    embedding:
-      env.EMBEDDING_PROVIDER === "openai" && env.OPENAI_API_KEY
-        ? new OpenAiEmbeddingProvider(env.OPENAI_API_KEY, env.OPENAI_EMBEDDING_MODEL)
-        : new MockEmbeddingProvider(),
+    llm,
+    embedding,
     tts:
       env.TTS_PROVIDER === "elevenlabs" && env.ELEVENLABS_API_KEY
         ? new ElevenLabsTtsProvider(env.ELEVENLABS_API_KEY)

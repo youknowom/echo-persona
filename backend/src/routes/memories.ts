@@ -145,6 +145,43 @@ export function registerMemoryRoutes(app: FastifyInstance, ctx: AppContext) {
     }
   );
 
+  server.post(
+    "/api/v1/personas/:personaId/memories/consolidate",
+    {
+      preHandler: [authenticateRequest],
+      schema: {
+        tags: ["Memory Vault"],
+        summary: "Run on-demand deep memory consolidation (merge patterns + decay stale low-importance)",
+        params: z.object({ personaId: z.string().uuid() }),
+      },
+    },
+    async (req) =>
+      ctx.memory.consolidateMemories(
+        ctx.dbCtx.db,
+        req.auth.userId,
+        req.params.personaId
+      )
+  );
+
+  server.get(
+    "/api/v1/personas/:personaId/memories/consolidations",
+    {
+      preHandler: [authenticateRequest],
+      schema: {
+        tags: ["Memory Vault"],
+        summary: "List recent memory consolidation summaries for a persona",
+        params: z.object({ personaId: z.string().uuid() }),
+      },
+    },
+    async (req) => ({
+      consolidations: await ctx.memory.listConsolidations(
+        ctx.dbCtx.db,
+        req.auth.userId,
+        req.params.personaId
+      ),
+    })
+  );
+
   server.get(
     "/api/v1/personas/:personaId/memories/export",
     {

@@ -25,6 +25,7 @@
 
 @theme inline {
   --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: var(--font-serif), Georgia, "Times New Roman", serif;
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -105,6 +106,29 @@
   backdrop-filter: blur(16px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+@keyframes echo-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.echo-float-slow {
+  animation: echo-float 7s ease-in-out infinite;
+}
+
+.echo-float-offset {
+  animation: echo-float 8s ease-in-out infinite;
+  animation-delay: -2.8s;
+}
+
+.echo-float-late {
+  animation: echo-float 6.6s ease-in-out infinite;
+  animation-delay: -4.4s;
 }
 
 @media (prefers-reduced-motion: reduce) {

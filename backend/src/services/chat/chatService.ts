@@ -5,9 +5,10 @@ import {
   conversations,
   memories,
   messages,
+  personaSouls,
   personas,
 } from "../../db/schema.js";
-import type { AiProviders } from "../ai/providers.js";
+import { ProviderRateLimitError, type AiProviders } from "../ai/providers.js";
 import type { PromptBuilder } from "../ai/promptBuilder.js";
 import { MeteringService } from "../billing/meteringService.js";
 import { MemoryService, formatUiTime } from "../memory/memoryService.js";
@@ -24,6 +25,12 @@ export interface ChatMessageDto {
   isProactive?: boolean;
   recalledMemory?: string;
   recalledSource?: string;
+  recalledCount?: number;
+  recalledMemories?: Array<{
+    id: string;
+    content: string;
+    source: string;
+  }>;
   reactions?: string[];
   replyTo?: {
     id: string;
@@ -150,6 +157,11 @@ export class ChatService {
       ...(m.isProactive ? { isProactive: true } : {}),
       ...(m.recalledMemory ? { recalledMemory: m.recalledMemory } : {}),
       ...(m.recalledSource ? { recalledSource: m.recalledSource } : {}),
+      ...(m.recalledMemoryIds && m.recalledMemoryIds.length > 0
+        ? { recalledCount: m.recalledMemoryIds.length }
+        : m.recalledMemory
+          ? { recalledCount: 1 }
+          : {}),
       ...(m.reactions.length > 0 ? { reactions: m.reactions } : {}),
       ...(m.replyToSnapshot ? { replyTo: m.replyToSnapshot } : {}),
       ...(m.type === "voice"
@@ -291,6 +303,13 @@ export class ChatService {
         content: r.content,
       }));
 
+    const [latestSoul] = await db
+      .select()
+      .from(personaSouls)
+      .where(and(eq(personaSouls.ownerId, params.userId), eq(personaSouls.personaId, params.personaId)))
+      .orderBy(desc(personaSouls.version))
+      .limit(1);
+
     const promptMessages = this.prompts.buildConversationMessages({
       persona: {
         name: persona.name,
@@ -302,6 +321,7 @@ export class ChatService {
         curiosity: persona.curiosity,
         formality: persona.formality,
         skills: persona.skills,
+        soulPrompt: latestSoul?.renderedPrompt ?? null,
         systemPromptOverride: persona.systemPromptOverride,
       },
       recalledMemories: recalled,
@@ -356,14 +376,22 @@ export class ChatService {
         break;
       } catch (err) {
         attemptError = err;
-        await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
+        const backoffMs = err instanceof ProviderRateLimitError ? 1000 : 150 * (attempt + 1);
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, backoffMs));
+        }
       }
     }
 
     if (attemptError) {
-      fullReply =
-        "Sorry, I had trouble generating a reply right now. Please try sending that again in a moment.";
-      modelUsed = "fallback-error";
+      if (attemptError instanceof ProviderRateLimitError) {
+        fullReply = "thoda ruk jao, free limit hit hua — please try again in a moment.";
+        modelUsed = "rate-limit-429";
+      } else {
+        fullReply =
+          "Sorry, I had trouble generating a reply right now. Please try sending that again in a moment.";
+        modelUsed = "fallback-error";
+      }
     }
 
     const latencyMs = Date.now() - startedMs;
@@ -403,7 +431,19 @@ export class ChatService {
     });
 
     const userDto = this.serializeMessage(userMsg);
-    const assistantDto = this.serializeMessage(assistantMsg);
+    const assistantDto: ChatMessageDto = {
+      ...this.serializeMessage(assistantMsg),
+      ...(recalled.length > 0
+        ? {
+            recalledCount: recalled.length,
+            recalledMemories: recalled.map((r) => ({
+              id: r.id,
+              content: r.content,
+              source: r.source,
+            })),
+          }
+        : {}),
+    };
 
     await this.queueBus.publishToUser(params.userId, "chat:complete", {
       personaId: params.personaId,

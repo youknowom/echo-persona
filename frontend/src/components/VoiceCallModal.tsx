@@ -48,12 +48,14 @@ export function VoiceCallModal() {
 
   useEffect(() => {
     if (callStatus === "none") {
-      setSeconds(0);
-      setCycleIndex(0);
       return;
     }
     const interval = setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      setSeconds(0);
+      setCycleIndex(0);
+    };
   }, [callStatus]);
 
   useEffect(() => {

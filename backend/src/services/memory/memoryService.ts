@@ -3,6 +3,7 @@ import type { AppDatabase } from "../../db/client.js";
 import {
   activityEvents,
   memories,
+  memoryConsolidations,
   personas,
   userSettings,
 } from "../../db/schema.js";
@@ -78,8 +79,11 @@ export class MemoryService {
       personaId: string;
       content: string;
       category?: "preference" | "event" | "person" | "habit";
-      type?: "episodic" | "semantic" | "preference";
+      type?: "episodic" | "semantic" | "emotional" | "relational" | "procedural" | "preference";
       importance?: number;
+      importanceScore?: number;
+      emotionTag?: string | null;
+      isConsolidated?: boolean;
       pinned?: boolean;
       source?: string;
       sourceMessageId?: string | null;
@@ -131,6 +135,11 @@ export class MemoryService {
       }
     }
 
+    const score =
+      params.importanceScore !== undefined
+        ? Math.round(Math.min(10, Math.max(1, params.importanceScore)))
+        : Math.round(Math.min(10, Math.max(1, (params.importance ?? 0.65) * 10)));
+
     const [created] = await db
       .insert(memories)
       .values({
@@ -140,7 +149,10 @@ export class MemoryService {
         category: params.category ?? "event",
         content: clean,
         embedding: emb.vector,
-        importance: params.importance ?? 0.65,
+        importance: params.importance ?? Number((score / 10).toFixed(2)),
+        importanceScore: score,
+        emotionTag: params.emotionTag ?? null,
+        isConsolidated: params.isConsolidated ?? false,
         pinned: params.pinned ?? false,
         source: params.source ?? "Chat • Just now",
         sourceMessageId: params.sourceMessageId ?? null,
@@ -300,6 +312,8 @@ export class MemoryService {
         category: candidate.category,
         type: candidate.type,
         importance: candidate.importance,
+        importanceScore: candidate.importanceScore,
+        emotionTag: candidate.emotionTag,
         source: `Chat • ${nowTime}`,
         sourceMessageId: params.messageId,
       });
@@ -344,10 +358,133 @@ export class MemoryService {
       category: m.category as "preference" | "event" | "person" | "habit",
       type: m.type,
       importance: m.importance,
+      importanceScore: m.importanceScore ?? Math.round(m.importance * 10),
+      emotionTag: m.emotionTag ?? undefined,
+      isConsolidated: m.isConsolidated ?? false,
       source: m.source,
       createdAt: formatRelativeMemoryDate(m.createdAt),
       pinned: m.pinned,
     }));
+  }
+
+  async consolidateMemories(db: AppDatabase, userId: string, personaId: string) {
+    const [persona] = await db
+      .select({ id: personas.id, name: personas.name })
+      .from(personas)
+      .where(and(eq(personas.id, personaId), eq(personas.ownerId, userId)))
+      .limit(1);
+    if (!persona) throw new NotFoundError("Persona");
+
+    const rows = await db
+      .select()
+      .from(memories)
+      .where(and(eq(memories.ownerId, userId), eq(memories.personaId, personaId)))
+      .orderBy(desc(memories.createdAt));
+
+    if (rows.length < 2) {
+      const [record] = await db
+        .insert(memoryConsolidations)
+        .values({
+          ownerId: userId,
+          personaId,
+          summary:
+            rows.length === 0
+              ? "No memories yet to consolidate."
+              : "1 memory stored — add more conversations to form deeper patterns.",
+          mergedCount: 0,
+          decayedCount: 0,
+          promotedCount: 0,
+        })
+        .returning();
+      return { consolidation: record, createdMemory: null };
+    }
+
+    // Decay stale low-importance unpinned memories
+    let decayedCount = 0;
+    const nowMs = Date.now();
+    for (const r of rows) {
+      const ageDays = (nowMs - r.createdAt.getTime()) / (1000 * 60 * 60 * 24);
+      if (!r.pinned && !r.isConsolidated && ageDays > 14 && r.importance < 0.5) {
+        const nextImp = Math.max(0.1, Number((r.importance - 0.1).toFixed(2)));
+        await db
+          .update(memories)
+          .set({ importance: nextImp, importanceScore: Math.max(1, Math.round(nextImp * 10)) })
+          .where(eq(memories.id, r.id));
+        decayedCount += 1;
+      }
+    }
+
+    // Synthesize a consolidated understanding from top memories
+    const sourceFacts = rows.slice(0, 12).map((r) => `[${r.type}] ${r.content}`).join("\n");
+    let insightText = "";
+    try {
+      const out = await this.ai.llm.streamChatCompletion({
+        messages: [
+          {
+            role: "system",
+            content:
+              "You are a memory consolidation engine. Synthesize 1 concise higher-level understanding sentence (max 28 words) connecting the user's preferences, emotions, or patterns. Return ONLY that sentence.",
+          },
+          { role: "user", content: sourceFacts },
+        ],
+        personaName: persona.name,
+        relationship: "friend",
+        catchphrase: "",
+        onToken: () => {},
+      });
+      insightText = out.text.trim();
+    } catch {
+      insightText = "";
+    }
+
+    if (!insightText || insightText.length < 10) {
+      const topTwo = rows.slice(0, 2).map((r) => r.content).join("; ");
+      insightText = `Core understanding: ${topTwo}`.slice(0, 240);
+    }
+
+    const { memory: createdMemory } = await this.createMemory(db, {
+      userId,
+      personaId,
+      content: insightText,
+      type: "emotional",
+      category: "habit",
+      importance: 0.9,
+      importanceScore: 9,
+      emotionTag: "insight",
+      isConsolidated: true,
+      pinned: false,
+      source: "Consolidation",
+      dedupeThreshold: 0.95,
+    });
+
+    const summary = `Merged ${Math.min(rows.length, 12)} memories into 1 consolidated insight; decayed ${decayedCount} stale low-importance memories.`;
+    const [record] = await db
+      .insert(memoryConsolidations)
+      .values({
+        ownerId: userId,
+        personaId,
+        summary,
+        mergedCount: Math.min(rows.length, 12),
+        decayedCount,
+        promotedCount: 1,
+      })
+      .returning();
+
+    return { consolidation: record, createdMemory };
+  }
+
+  async listConsolidations(db: AppDatabase, userId: string, personaId: string) {
+    return db
+      .select()
+      .from(memoryConsolidations)
+      .where(
+        and(
+          eq(memoryConsolidations.ownerId, userId),
+          eq(memoryConsolidations.personaId, personaId)
+        )
+      )
+      .orderBy(desc(memoryConsolidations.createdAt))
+      .limit(10);
   }
 
   async updateMemory(

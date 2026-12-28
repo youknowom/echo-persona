@@ -165,11 +165,10 @@ export function SettingsModal() {
     }
   }, [section]);
 
-  useEffect(() => {
-    if (!settingsOpen) {
-      setMobileDetailOpen(false);
-    }
-  }, [settingsOpen]);
+  const handleCloseSettings = (open: boolean) => {
+    if (!open) setMobileDetailOpen(false);
+    setSettingsOpen(open);
+  };
 
   const handleExportJson = async () => {
     await exportUserData();
@@ -479,8 +478,10 @@ export function SettingsModal() {
                         {m.label}
                       </span>
                       <span className="font-mono tabular-nums text-[#F5F5F7]/75">
-                        {m.used.toLocaleString()} / {m.limit.toLocaleString()}
-                        {m.unit ? ` ${m.unit}` : ""} ({pct}%)
+                        {m.displayUsed
+                          ? `${m.displayUsed} / ${m.limit.toLocaleString()}${m.unit ? ` ${m.unit}` : ""}`
+                          : `${m.used.toLocaleString()} / ${m.limit.toLocaleString()}${m.unit ? ` ${m.unit}` : ""}`}{" "}
+                        ({pct}%)
                       </span>
                     </div>
                     <Progress
@@ -1131,7 +1132,7 @@ export function SettingsModal() {
 
   return (
     <>
-      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+      <Dialog open={settingsOpen} onOpenChange={handleCloseSettings}>
         <DialogContent
           showCloseButton={false}
           className="glass-surface flex h-[100dvh] w-full max-w-full flex-row overflow-hidden rounded-none border-0 p-0 text-[#F5F5F7] md:h-[min(580px,84dvh)] md:w-[calc(100vw-3rem)] md:max-w-[840px] md:rounded-2xl md:border md:border-white/[0.1]"

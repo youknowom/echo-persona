@@ -42,11 +42,16 @@ export const envSchema = z.object({
     .default(true),
   LOCAL_STORAGE_DIR: z.string().default("./.local-storage"),
 
-  LLM_PROVIDER: z.enum(["mock", "openai"]).default("mock"),
+  LLM_PROVIDER: z.enum(["mock", "openai", "gemini", "groq"]).default("mock"),
   OPENAI_API_KEY: z.string().optional().default(""),
   OPENAI_LLM_MODEL: z.string().default("gpt-4o-mini"),
   OPENAI_EMBEDDING_MODEL: z.string().default("text-embedding-3-small"),
-  EMBEDDING_PROVIDER: z.enum(["mock", "openai"]).default("mock"),
+  GEMINI_API_KEY: z.string().optional().default(""),
+  GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
+  GEMINI_EMBEDDING_MODEL: z.string().default("gemini-embedding-001"),
+  GROQ_API_KEY: z.string().optional().default(""),
+  GROQ_MODEL: z.string().default("openai/gpt-oss-120b"),
+  EMBEDDING_PROVIDER: z.enum(["mock", "openai", "gemini"]).default("mock"),
 
   TTS_PROVIDER: z.enum(["mock", "elevenlabs"]).default("mock"),
   ELEVENLABS_API_KEY: z.string().optional().default(""),

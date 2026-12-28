@@ -1,4 +1,4 @@
-import type { ChatMessage, KnowledgeFile, MemoryItem, Persona } from "@/types/persona";
+import type { ChatMessage, KnowledgeFile, MemoryItem, Persona, SoulDocument } from "@/types/persona";
 import type { UserSettingsState } from "@/data/settingsMock";
 
 export const API_BASE_URL =
@@ -106,6 +106,8 @@ export interface BillingUsageMetric {
   used: number;
   limit: number;
   unit?: string;
+  usedBytes?: number;
+  displayUsed?: string;
   percent?: number;
   thresholdStatus?: "ok" | "amber" | "red";
   caption: string;
@@ -625,6 +627,85 @@ export class EchoApiClient {
     return this.request<{ invoiceId: string; date: string; amount: string; status: string; currency: string }>(
       `/api/v1/billing/invoices/${invoiceId}/download`
     );
+  }
+
+  // Soul, Import Preview, Deep Memory Consolidation & Avatar Generation
+  importPreview(input: { personaName: string; text: string }) {
+    return this.request<{
+      memories: Array<{
+        content: string;
+        type: "episodic" | "semantic" | "emotional" | "relational" | "procedural" | "preference";
+        category: "preference" | "event" | "person" | "habit";
+        importanceScore: number;
+        emotionTag: string;
+      }>;
+      importantDates: string[];
+      soulHints: {
+        suggestedPetName: string;
+        suggestedScript: "roman-hinglish" | "devanagari" | "english";
+      };
+    }>("/api/v1/personas/import-preview", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  }
+
+  getSoul(personaId: string) {
+    return this.request<{
+      soul: SoulDocument;
+      version: number;
+      renderedPrompt: string;
+      versions: Array<{ version: number; changeNote: string; createdAt: string }>;
+    }>(`/api/v1/personas/${personaId}/soul`);
+  }
+
+  saveSoul(personaId: string, soul: SoulDocument, changeNote?: string) {
+    return this.request<{ soul: SoulDocument; version: number; renderedPrompt: string }>(
+      `/api/v1/personas/${personaId}/soul`,
+      { method: "PUT", body: JSON.stringify({ soul, changeNote }) }
+    );
+  }
+
+  consolidateMemories(personaId: string) {
+    return this.request<{
+      consolidation: {
+        id: string;
+        summary: string;
+        mergedCount: number;
+        decayedCount: number;
+        promotedCount: number;
+        createdAt: string;
+      };
+      createdMemory: MemoryItem | null;
+    }>(`/api/v1/personas/${personaId}/memories/consolidate`, {
+      method: "POST",
+    });
+  }
+
+  listConsolidations(personaId: string) {
+    return this.request<{
+      consolidations: Array<{
+        id: string;
+        summary: string;
+        mergedCount: number;
+        decayedCount: number;
+        promotedCount: number;
+        createdAt: string;
+      }>;
+    }>(`/api/v1/personas/${personaId}/memories/consolidations`);
+  }
+
+  generateAvatar(personaId: string, photoUrl?: string) {
+    return this.request<{
+      provider: string;
+      isMock: boolean;
+      portraitUrl: string;
+      loops: { idle: string; talking: string; happy: string; listening: string };
+      note: string;
+    }>(`/api/v1/personas/${personaId}/avatar/generate`, {
+      method: "POST",
+      body: JSON.stringify({ photoUrl }),
+    });
   }
 
   // Realtime WebSocket connection helper

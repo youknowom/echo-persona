@@ -54,6 +54,8 @@ export interface EvaluatedMeter {
   used: number;
   limit: number;
   unit?: string;
+  usedBytes?: number;
+  displayUsed?: string;
   percent: number;
   thresholdStatus: ThresholdStatus;
   caption: string;

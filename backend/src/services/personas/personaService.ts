@@ -7,6 +7,7 @@ import {
   memories,
   messages,
   personaAssets,
+  personaSouls,
   personas,
   proactiveSchedules,
   usageEvents,
@@ -22,6 +23,13 @@ import { ConsentRequiredError, NotFoundError, ValidationError } from "../../lib/
 import { recordAudit } from "../audit/auditService.js";
 import { formatRelativeMemoryDate, formatUiTime } from "../memory/memoryService.js";
 import type { ChatMessageDto } from "../chat/chatService.js";
+import {
+  buildDefaultSoul,
+  generateCharacterGreeting,
+  renderSoulPrompt,
+  soulDocumentSchema,
+  type SoulDocument,
+} from "../soul/soulService.js";
 
 const RELATIONSHIP_DEFAULTS: Record<
   "partner" | "friend" | "mentor" | "memorial",
@@ -80,7 +88,7 @@ export class PersonaService {
     const voiceLimit = PLANS[snap.planId].limits.voiceMinutesPerMonth;
     const period = currentPeriodMonth();
 
-    const [convRows, msgRows, memRows, fileRows, actRows, vcRows, voiceUsageRows] =
+    const [convRows, msgRows, memRows, fileRows, actRows, vcRows, voiceUsageRows, soulRows] =
       await Promise.all([
         db.select().from(conversations).where(eq(conversations.ownerId, userId)),
         db
@@ -118,6 +126,11 @@ export class PersonaService {
               eq(usageEvents.kind, "voice_minute")
             )
           ),
+        db
+          .select()
+          .from(personaSouls)
+          .where(eq(personaSouls.ownerId, userId))
+          .orderBy(desc(personaSouls.version)),
       ]);
 
     return personaRows.map((p) => {
@@ -154,6 +167,17 @@ export class PersonaService {
           .reduce((acc, u) => acc + u.quantity, 0)
       );
 
+      const latestSoulRow = soulRows.find((s) => s.personaId === p.id);
+      const soulDoc = latestSoulRow
+        ? (latestSoulRow.soulJson as SoulDocument)
+        : buildDefaultSoul({
+            name: p.name,
+            relationship: p.relationship as "partner" | "friend" | "mentor" | "memorial",
+            warmth: p.warmth,
+            humor: p.humor,
+            signaturePhrases: p.catchphrase ? [p.catchphrase] : [],
+          });
+
       return {
         id: p.id,
         name: p.name,
@@ -168,6 +192,9 @@ export class PersonaService {
         voiceLabel: verifiedClone?.voiceLabel ?? "Studio Voice (Default)",
         voiceMinutesUsed: minutesUsed,
         voiceMinutesLimit: voiceLimit,
+        voiceNoteReplies: p.voiceNoteReplies ?? true,
+        soul: soulDoc,
+        soulVersion: latestSoulRow?.version ?? 1,
         ...(verifiedClone?.consentVerifiedAt
           ? {
               consentVerifiedAt: verifiedClone.consentVerifiedAt.toLocaleDateString("en-US", {
@@ -192,6 +219,11 @@ export class PersonaService {
             id: m.id,
             content: m.content,
             category: m.category as "preference" | "event" | "person" | "habit",
+            type: m.type,
+            importance: m.importance,
+            importanceScore: m.importanceScore ?? Math.round(m.importance * 10),
+            emotionTag: m.emotionTag ?? undefined,
+            isConsolidated: m.isConsolidated ?? false,
             source: m.source,
             createdAt: formatRelativeMemoryDate(m.createdAt),
             pinned: m.pinned,
@@ -237,6 +269,18 @@ export class PersonaService {
       catchphrase?: string;
       skills?: string[];
       traits?: { warmth: number; humor: number; curiosity: number };
+      soul?: Partial<SoulDocument>;
+      petName?: string;
+      languageScript?: "roman-hinglish" | "devanagari" | "english";
+      description?: string;
+      voiceNoteReplies?: boolean;
+      initialMemories?: Array<{
+        content: string;
+        type?: "episodic" | "semantic" | "emotional" | "relational" | "procedural";
+        category?: "preference" | "event" | "person" | "habit";
+        importanceScore?: number;
+        emotionTag?: string;
+      }>;
       requestVoiceClone?: boolean;
       consentVerified?: boolean;
       ipAddress?: string;
@@ -257,12 +301,29 @@ export class PersonaService {
     await this.metering.assertWithinQuota(db, userId, "personas", 1);
 
     const defaults = RELATIONSHIP_DEFAULTS[input.relationship];
-    const catchphrase =
-      input.catchphrase?.trim() || "Batao, aaj din kaisa raha tumhara?";
-    const greeting =
-      input.relationship === "memorial"
-        ? `${catchphrase} Yeh private memory archive hamesha tumhare paas hai.`
-        : `${catchphrase} Main yahin hoon—kuch bhi share karna ho toh bolo.`;
+    const catchphrase = input.catchphrase?.trim() || "";
+    const baseSoul = buildDefaultSoul({
+      name: cleanName,
+      relationship: input.relationship,
+      petName: input.soul?.identity?.petName ?? input.petName,
+      ageVibe: input.soul?.identity?.ageVibe,
+      languageScript: input.soul?.identity?.languageScript ?? input.languageScript,
+      emojiLevel: input.soul?.identity?.emojiLevel,
+      messageLength: input.soul?.identity?.messageLength,
+      doubleTextHabit: input.soul?.identity?.doubleTextHabit,
+      description: input.soul?.identity?.description ?? input.description,
+      warmth: input.soul?.voice?.warmth ?? input.traits?.warmth ?? 85,
+      humor: input.soul?.voice?.humor ?? input.traits?.humor ?? 72,
+      teasing: input.soul?.voice?.teasing,
+      formality: input.soul?.voice?.formality,
+      signaturePhrases:
+        input.soul?.voice?.signaturePhrases ?? (catchphrase ? [catchphrase] : []),
+      sharedHistory: input.soul?.bond?.sharedHistory,
+      importantDates: input.soul?.bond?.importantDates,
+    });
+    const parsedSoul = soulDocumentSchema.parse(baseSoul);
+    const renderedSoul = renderSoulPrompt(parsedSoul);
+    const greeting = generateCharacterGreeting(parsedSoul);
 
     const appearance: AppearanceJson = input.appearance ?? {
       skinTone: "#E6B89C",
@@ -288,13 +349,43 @@ export class PersonaService {
           appearance,
           catchphrase,
           skills: input.skills ?? ["Active listening", "Remembering milestones"],
-          warmth: input.traits?.warmth ?? 85,
-          humor: input.traits?.humor ?? 72,
+          warmth: parsedSoul.voice.warmth,
+          humor: parsedSoul.voice.humor,
           curiosity: input.traits?.curiosity ?? 88,
+          formality: parsedSoul.voice.formality,
           proactiveEnabled: input.relationship !== "memorial",
           memoryEnabled: true,
+          voiceNoteReplies: input.voiceNoteReplies ?? true,
         })
         .returning();
+
+      await txDb.insert(personaSouls).values({
+        ownerId: userId,
+        personaId: p.id,
+        version: 1,
+        soulJson: parsedSoul as unknown as Record<string, unknown>,
+        renderedPrompt: renderedSoul,
+        changeNote: "Initial Soul created in Studio",
+      });
+
+      if (input.initialMemories && input.initialMemories.length > 0) {
+        for (const mem of input.initialMemories.slice(0, 40)) {
+          const cleanMem = mem.content.trim();
+          if (!cleanMem) continue;
+          const score = Math.round(Math.min(10, Math.max(1, mem.importanceScore ?? 7)));
+          await txDb.insert(memories).values({
+            ownerId: userId,
+            personaId: p.id,
+            type: mem.type ?? "episodic",
+            category: mem.category ?? "event",
+            content: cleanMem.slice(0, 280),
+            importance: Number((score / 10).toFixed(2)),
+            importanceScore: score,
+            emotionTag: mem.emotionTag ?? "warm",
+            source: "Studio Import",
+          });
+        }
+      }
 
       const [conv] = await txDb
         .insert(conversations)

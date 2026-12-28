@@ -100,7 +100,9 @@ export function MobileChatList() {
 
   const activePersona =
     personas.find((p) => p.id === activePersonaId) ?? personas[0];
-  const accentColor = activePersona?.accentColor ?? "#E8A0B4";
+  const activeBubbleGradient =
+    activePersona?.bubbleGradient ??
+    "linear-gradient(135deg, #8F3850 0%, #6E283C 100%)";
 
   const filtered = personas.filter((p) => {
     const matchesFilter =
@@ -168,7 +170,7 @@ export function MobileChatList() {
               )}
               style={
                 active
-                  ? { background: activePersona.bubbleGradient }
+                  ? { background: activeBubbleGradient }
                   : undefined
               }
             >
@@ -259,10 +261,38 @@ export function MobileMemoriesView() {
   const setMobileScreen = useEchoStore((s) => s.setMobileScreen);
   const togglePinMemory = useEchoStore((s) => s.togglePinMemory);
   const deleteMemory = useEchoStore((s) => s.deleteMemory);
+  const setStudioOpen = useEchoStore((s) => s.setStudioOpen);
 
   const activePersona =
     personas.find((p) => p.id === activePersonaId) ?? personas[0];
-  const accentColor = activePersona?.accentColor ?? "#E8A0B4";
+
+  if (!activePersona) {
+    return (
+      <div className="flex h-full w-full flex-col bg-transparent pb-24 text-[#F5F2EF]">
+        <header className="glass-chrome px-4 py-4">
+          <h1 className="text-xl font-bold">Memory Vault</h1>
+          <p className="text-xs text-[#A8A29E]">No personas yet</p>
+        </header>
+        <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+          <Brain className="h-8 w-8 text-[#A8A29E]" />
+          <p className="mt-3 text-sm font-medium">Create your first persona</p>
+          <p className="mt-1 text-xs text-[#A8A29E]">
+            Saved moments from your conversations will appear here.
+          </p>
+          <button
+            type="button"
+            onClick={() => setStudioOpen(true)}
+            className="mt-4 min-h-[44px] rounded-full px-5 text-xs font-semibold text-white"
+            style={{
+              background: "linear-gradient(135deg, #8F3850 0%, #6E283C 100%)",
+            }}
+          >
+            Create persona
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full w-full flex-col bg-transparent pb-24 text-[#F5F2EF]">

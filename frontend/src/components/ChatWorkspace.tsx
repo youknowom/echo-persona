@@ -27,8 +27,8 @@ import {
 } from "lucide-react";
 import { useEchoStore } from "@/store/useEchoStore";
 import { PersonaAvatar } from "@/components/PersonaAvatar";
+import { MarkdownMessage } from "@/components/MarkdownMessage";
 import { ChatMessage } from "@/types/persona";
-import { voiceService } from "@/services/voiceService";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -76,7 +76,6 @@ function VoiceNoteBubble({
 
   useEffect(() => {
     if (!playing) {
-      setElapsed(0);
       return;
     }
     if (!isUser) setAvatarState("talking");
@@ -190,13 +189,11 @@ export function ChatWorkspace() {
   const avatarState = useEchoStore((s) => s.avatarState);
   const isTyping = useEchoStore((s) => s.isTyping);
   const personaPanelOpen = useEchoStore((s) => s.personaPanelOpen);
-  const inspectorOpen = useEchoStore((s) => s.inspectorOpen);
   const pendingMemoryPrompt = useEchoStore((s) => s.pendingMemoryPrompt);
 
   const togglePersonaPanel = useEchoStore((s) => s.togglePersonaPanel);
   const toggleInspector = useEchoStore((s) => s.toggleInspector);
   const setMobileScreen = useEchoStore((s) => s.setMobileScreen);
-  const setCallStatus = useEchoStore((s) => s.setCallStatus);
   const startVoiceCall = useEchoStore((s) => s.startVoiceCall);
   const setStudioOpen = useEchoStore((s) => s.setStudioOpen);
   const triggerProactiveFollowUp = useEchoStore(
@@ -260,7 +257,6 @@ export function ChatWorkspace() {
 
   useEffect(() => {
     if (!isRecording) {
-      setRecordSeconds(0);
       return;
     }
     const timer = setInterval(() => setRecordSeconds((s) => s + 1), 1000);
@@ -421,7 +417,7 @@ export function ChatWorkspace() {
 
       {/* Desktop & Tablet Floating Frosted Glass Header (>=768px) */}
       <header className="glass-chrome absolute inset-x-0 top-0 z-20 hidden h-[54px] shrink-0 items-center px-4 sm:px-6 md:flex">
-        <div className="mx-auto flex w-full max-w-[700px] items-center justify-between gap-3">
+        <div className="mx-auto flex w-full max-w-[800px] items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             {!personaPanelOpen && (
               <Button
@@ -509,7 +505,7 @@ export function ChatWorkspace() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="mx-auto flex min-h-full max-w-[700px] flex-col justify-end"
+            className="mx-auto flex min-h-full max-w-[800px] flex-col justify-end"
           >
           {uniqueMessages.length === 0 && (
             <div className="my-16 flex flex-col items-center text-center">
@@ -536,11 +532,23 @@ export function ChatWorkspace() {
               nextMsg.sender !== msg.sender ||
               (nextMsg.dateGroup ?? "Today") !== dateLabel;
 
-            const recalledKey = msg.recalledMemory?.trim() ?? "";
+            const recalledList =
+              msg.recalledMemories && msg.recalledMemories.length > 0
+                ? msg.recalledMemories
+                : msg.recalledMemory?.trim()
+                  ? [
+                      {
+                        id: `${msg.id}-mem`,
+                        content: msg.recalledMemory.trim(),
+                        source: msg.recalledSource ?? "Memory Vault",
+                      },
+                    ]
+                  : [];
+            const recalledCount = msg.recalledCount ?? recalledList.length;
+            const recalledKey = recalledList.map((r) => r.content).join("|");
             const showMemoryPill =
               !isUser &&
-              Boolean(msg.isProactive) &&
-              Boolean(recalledKey) &&
+              recalledList.length > 0 &&
               !seenRecalledMemories.has(recalledKey);
             if (showMemoryPill) {
               seenRecalledMemories.add(recalledKey);
@@ -587,7 +595,10 @@ export function ChatWorkspace() {
                         className="h-3 w-3"
                         style={{ color: persona.accentColor }}
                       />
-                      <span>Recalled 1 memory</span>
+                      <span>
+                        Recalled {recalledCount}{" "}
+                        {recalledCount === 1 ? "memory" : "memories"}
+                      </span>
                       <ChevronDown
                         className={cn(
                           "h-3 w-3 transition-transform",
@@ -602,14 +613,18 @@ export function ChatWorkspace() {
                           initial={{ opacity: 0, height: 0, marginTop: 0 }}
                           animate={{ opacity: 1, height: "auto", marginTop: 6 }}
                           exit={{ opacity: 0, height: 0, marginTop: 0 }}
-                          className="glass-surface overflow-hidden rounded-2xl px-3.5 py-2.5 text-[12px]"
+                          className="glass-surface max-w-[min(460px,85vw)] space-y-2 overflow-hidden rounded-2xl px-3.5 py-2.5 text-[12px]"
                         >
-                          <p className="font-medium text-[#F5F5F4]">
-                            &ldquo;{msg.recalledMemory}&rdquo;
-                          </p>
-                          <p className="mt-1 text-[11px] text-[#8A8580]">
-                            Source: {msg.recalledSource ?? "Memory Vault"}
-                          </p>
+                          {recalledList.map((rm) => (
+                            <div key={rm.id}>
+                              <p className="font-medium text-[#F5F5F4]">
+                                &ldquo;{rm.content}&rdquo;
+                              </p>
+                              <p className="mt-0.5 text-[11px] text-[#8A8580]">
+                                Source: {rm.source || "Memory Vault"}
+                              </p>
+                            </div>
+                          ))}
                         </motion.div>
                       )}
                     </AnimatePresence>
@@ -662,8 +677,10 @@ export function ChatWorkspace() {
                         isUser={isUser}
                         accentColor={persona.accentColor}
                       />
-                    ) : (
+                    ) : isUser ? (
                       <p className="whitespace-pre-wrap">{msg.text}</p>
+                    ) : (
+                      <MarkdownMessage text={msg.text} />
                     )}
 
                     {msg.reactions && msg.reactions.length > 0 && (

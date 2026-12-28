@@ -18,7 +18,9 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { useEchoStore, InspectorTab } from "@/store/useEchoStore";
+import { echoApi } from "@/lib/apiClient";
 import { PersonaAvatar } from "@/components/PersonaAvatar";
+import { SoulEditor } from "@/components/SoulEditor";
 import { MemoryItem } from "@/types/persona";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -64,6 +66,10 @@ export function RightProfilePanel() {
   const [editingMemText, setEditingMemText] = useState("");
   const [newSkill, setNewSkill] = useState("");
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [consolidating, setConsolidating] = useState(false);
+  const [consolidationSummary, setConsolidationSummary] = useState<string | null>(null);
+  const [memoryTypeFilter, setMemoryTypeFilter] = useState<string>("all");
+  const refreshPersonaMemories = useEchoStore((s) => s.refreshPersonaMemories);
   const [collapsedGroups, setCollapsedGroups] = useState<
     Record<string, boolean>
   >({});
@@ -233,23 +239,28 @@ export function RightProfilePanel() {
           onValueChange={(v) => setInspectorTab(v as InspectorTab)}
           className="w-full"
         >
-          {/* ONE Single Tab Row (all 4 labels fit cleanly inside 332px without clipping) */}
-          <TabsList className="mb-3.5 flex h-auto w-full items-center justify-between gap-0.5 rounded-full border border-white/[0.08] bg-[#141416] p-0.5">
+          {/* ONE Single Tab Row (scrollable on narrow viewports so nothing clips) */}
+          <TabsList className="mb-3.5 flex h-auto w-full flex-nowrap items-center justify-start gap-1 overflow-x-auto rounded-full border border-white/[0.08] bg-[#141416] p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {[
               { id: "activity" as InspectorTab, label: "Activity" },
-              { id: "voice" as InspectorTab, label: "Voice & Consent" },
-              { id: "memory" as InspectorTab, label: "Memory Vault" },
+              { id: "soul" as InspectorTab, label: "Soul" },
+              { id: "voice" as InspectorTab, label: "Voice" },
+              { id: "memory" as InspectorTab, label: "Memory" },
               { id: "files" as InspectorTab, label: "Files & Skills" },
             ].map((t) => (
               <TabsTrigger
                 key={t.id}
                 value={t.id}
-                className="whitespace-nowrap rounded-full px-1.5 py-1 text-[10.5px] font-medium data-[state=active]:bg-[#26262C] data-[state=active]:text-[#F5F5F7]"
+                className="shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium data-[state=active]:bg-[#26262C] data-[state=active]:text-[#F5F5F7]"
               >
                 {t.label}
               </TabsTrigger>
             ))}
           </TabsList>
+
+          <TabsContent value="soul">
+            <SoulEditor persona={persona} />
+          </TabsContent>
 
           {/* Tab Content */}
           <TabsContent value="activity" className="space-y-4">
@@ -469,12 +480,90 @@ export function RightProfilePanel() {
               </Button>
             </form>
 
+            {/* Consolidation + Type Filter Row */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-1">
+                {["all", "episodic", "semantic", "emotional", "relational", "procedural"].map(
+                  (t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setMemoryTypeFilter(t)}
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-[10.5px] font-medium capitalize transition cursor-pointer",
+                        memoryTypeFilter === t
+                          ? "bg-[#2C2C32] text-[#F5F5F7]"
+                          : "bg-white/[0.04] text-[#F5F5F7]/55 hover:text-[#F5F5F7]"
+                      )}
+                    >
+                      {t}
+                    </button>
+                  )
+                )}
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={consolidating}
+                onClick={async () => {
+                  setConsolidating(true);
+                  try {
+                    const res = await echoApi.consolidateMemories(persona.id);
+                    setConsolidationSummary(res.consolidation.summary);
+                    await refreshPersonaMemories(persona.id);
+                    addToast("Memories consolidated", "success");
+                  } catch (err) {
+                    addToast(
+                      err instanceof Error ? err.message : "Consolidation failed",
+                      "error"
+                    );
+                  } finally {
+                    setConsolidating(false);
+                  }
+                }}
+                className="h-6 rounded-full px-2.5 text-[10.5px]"
+              >
+                {consolidating ? "Merging…" : "Consolidate"}
+              </Button>
+            </div>
+
+            {consolidationSummary && (
+              <div className="rounded-xl border border-white/[0.08] bg-[#1A1D24] px-3 py-2 text-[11.5px] text-[#F5F5F7]/75">
+                {consolidationSummary}
+              </div>
+            )}
+
             <div className="space-y-2">
-              {persona.memories.map((mem: MemoryItem) => (
+              {persona.memories
+                .filter(
+                  (mem) => memoryTypeFilter === "all" || (mem.type ?? "episodic") === memoryTypeFilter
+                )
+                .map((mem: MemoryItem) => (
                 <div
                   key={mem.id}
                   className="group rounded-2xl border border-white/[0.08] bg-[#1E1E22] p-3.5"
                 >
+                  <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium capitalize text-[#F5F5F7]/70">
+                      {mem.isConsolidated ? "insight" : mem.type ?? "episodic"}
+                    </span>
+                    {mem.emotionTag && (
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[10px] font-medium capitalize"
+                        style={{
+                          backgroundColor: `${persona.accentColor}1E`,
+                          color: persona.accentColor,
+                        }}
+                      >
+                        {mem.emotionTag}
+                      </span>
+                    )}
+                    <span className="ml-auto text-[10px] font-mono text-[#F5F5F7]/45">
+                      {mem.importanceScore ?? Math.round((mem.importance ?? 0.6) * 10)}/10
+                    </span>
+                  </div>
                   {editingMemId === mem.id ? (
                     <div className="flex gap-1.5">
                       <Input

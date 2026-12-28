@@ -16,13 +16,57 @@ export interface AvatarAppearance {
   accessory?: "none" | "glasses" | "earrings";
 }
 
+export type MemoryType =
+  | "episodic"
+  | "semantic"
+  | "emotional"
+  | "relational"
+  | "procedural"
+  | "preference";
+
 export interface MemoryItem {
   id: string;
   content: string;
   category: "preference" | "event" | "person" | "habit";
+  type?: MemoryType;
+  importance?: number;
+  importanceScore?: number;
+  emotionTag?: string;
+  isConsolidated?: boolean;
   source: string;
   createdAt: string;
   pinned?: boolean;
+}
+
+export interface SoulDocument {
+  identity: {
+    name: string;
+    relationship: RelationshipType;
+    petName: string;
+    ageVibe: string;
+    languageScript: "roman-hinglish" | "devanagari" | "english";
+    emojiLevel: "none" | "subtle" | "expressive";
+    messageLength: "short" | "balanced" | "detailed";
+    doubleTextHabit: boolean;
+    description: string;
+  };
+  voice: {
+    warmth: number;
+    humor: number;
+    teasing: number;
+    formality: number;
+    signaturePhrases: string[];
+    forbiddenWords: string[];
+    comfortStyle: string;
+    celebrateStyle: string;
+    scoldStyle: string;
+  };
+  bond: {
+    sharedHistory: string;
+    insideJokes: string[];
+    importantDates: string[];
+    boundaries: string[];
+  };
 }
 
 export interface KnowledgeFile {
@@ -51,6 +95,12 @@ export interface ChatMessage {
   isProactive?: boolean;
   recalledMemory?: string;
   recalledSource?: string;
+  recalledCount?: number;
+  recalledMemories?: Array<{
+    id: string;
+    content: string;
+    source: string;
+  }>;
   reactions?: string[];
   replyTo?: {
     id: string;
@@ -79,6 +129,9 @@ export interface Persona {
   voiceMinutesLimit: number;
   consentVerifiedAt?: string;
   proactiveEnabled: boolean;
+  voiceNoteReplies?: boolean;
+  soul?: SoulDocument;
+  soulVersion?: number;
   catchphrase: string;
   skills: string[];
   traits: {

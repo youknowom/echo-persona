@@ -78,17 +78,18 @@ export function PersonaAvatar({
     happy: false,
     listening: false,
   });
-  const [imgError, setImgError] = useState(false);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const imgError = failedAvatarUrl === avatarUrl;
+  const setImgError = (hasErr: boolean) => setFailedAvatarUrl(hasErr ? avatarUrl : null);
 
-  useEffect(() => {
-    setImgError(false);
-  }, [avatarUrl]);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  });
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setPrefersReducedMotion(mq.matches);
     const onChange = (e: MediaQueryListEvent) =>
       setPrefersReducedMotion(e.matches);
     mq.addEventListener("change", onChange);

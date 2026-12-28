@@ -117,7 +117,7 @@ export class MeteringService {
 
     const [memoryRow] = await db
       .select({
-        totalBytes: sql<number>`coalesce(sum(length(${memories.content}) + 6144), 0)`,
+        totalBytes: sql<number>`coalesce(sum(octet_length(${memories.content}) + 6144), 0)`,
       })
       .from(memories)
       .where(eq(memories.ownerId, userId));
@@ -127,11 +127,20 @@ export class MeteringService {
       .from(files)
       .where(eq(files.ownerId, userId));
 
+    const memoryBytes = Number(memoryRow?.totalBytes ?? 0);
+    const memoryMbExact = memoryBytes / (1024 * 1024);
+    const memoryDisplay =
+      memoryBytes === 0
+        ? "0 KB"
+        : memoryBytes < 1024 * 1024
+          ? `${(memoryBytes / 1024).toFixed(1)} KB`
+          : `${memoryMbExact.toFixed(2)} MB`;
+
     const rawValues: Record<MeterId, number> = {
       messages: Math.round(Number(msgRow?.total ?? 0)),
       voice: Math.round(Number(voiceRow?.total ?? 0)),
       personas: Number(personaRow?.total ?? 0),
-      memory: Number((Number(memoryRow?.totalBytes ?? 0) / (1024 * 1024)).toFixed(1)),
+      memory: Number(memoryMbExact.toFixed(3)),
       files: Number(fileRow?.total ?? 0),
     };
 
@@ -147,6 +156,7 @@ export class MeteringService {
         used,
         limit,
         ...(meta.unit ? { unit: meta.unit } : {}),
+        ...(id === "memory" ? { usedBytes: memoryBytes, displayUsed: memoryDisplay } : {}),
         percent,
         thresholdStatus,
         caption: meta.caption,

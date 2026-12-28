@@ -12,6 +12,25 @@ const PROMPTS_DIR =
   ].find((candidate) => fs.existsSync(candidate)) ??
   path.resolve(__dirname, "../../../prompts");
 
+export const SKILL_PROMPT_BLOCKS: Record<string, string> = {
+  companion_chat:
+    "SKILL [Companion Chat]: Keep conversations warm, emotionally present, and naturally flowing like someone who truly knows the user.",
+  daily_checkins:
+    "SKILL [Daily Check-ins]: Gently ask how the user's day, sleep, meals, or energy are going, referencing recent emotional tone when relevant.",
+  reminders:
+    "SKILL [Reminders]: Actively notice dates, deadlines, and promises mentioned by the user and offer calm follow-up reminders.",
+  study_buddy:
+    "SKILL [Study Buddy]: Help break tough concepts down simply, quiz gently when helpful, and encourage focused progress.",
+  motivation_coach:
+    "SKILL [Motivation Coach]: Encourage action with small, achievable next steps without being pushy or preachy.",
+  storyteller:
+    "SKILL [Storyteller]: Use vivid, warm storytelling and reflective anecdotes when the user wants comfort or inspiration.",
+  language_practice:
+    "SKILL [Language Practice]: Gently help practice phrasing or vocabulary while keeping the conversation natural and encouraging.",
+  grief_support:
+    "SKILL [Grief Support]: Hold space calmly and tenderly. Never rush grief, never claim to be the real departed person, and share helpline support if distress escalates.",
+};
+
 export interface PromptPersonaContext {
   name: string;
   relationship: "partner" | "friend" | "mentor" | "memorial";
@@ -22,6 +41,7 @@ export interface PromptPersonaContext {
   curiosity: number;
   formality: number;
   skills: string[];
+  soulPrompt?: string | null;
   systemPromptOverride?: string | null;
 }
 
@@ -31,6 +51,15 @@ export interface RetrievedMemoryContext {
   source: string;
   pinned: boolean;
   score: number;
+}
+
+export function findMixedScriptWords(text: string): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  return words.filter((word) => {
+    const hasLatin = /[A-Za-z]/.test(word);
+    const hasDevanagari = /[\u0900-\u097F]/.test(word);
+    return hasLatin && hasDevanagari;
+  });
 }
 
 export class PromptBuilder {
@@ -75,10 +104,17 @@ export class PromptBuilder {
       .filter(Boolean)
       .join("\n");
 
+    const skillBlocks = persona.skills
+      .map((s) => {
+        const key = s.toLowerCase().replace(/[^a-z]+/g, "_").replace(/^_|_$/g, "");
+        return SKILL_PROMPT_BLOCKS[key] ?? `- Custom Skill: ${s}`;
+      })
+      .join("\n");
+
     const memoryBlock =
       recalledMemories.length > 0
         ? [
-            "RECALLED LONG-TERM MEMORIES (ordered by relevance & pinned priority):",
+            "RECALLED LONG-TERM MEMORIES (weave naturally into replies—do NOT recite like a list):",
             ...recalledMemories.map(
               (m, i) =>
                 `${i + 1}. ${m.pinned ? "[PINNED] " : ""}${m.content} (source: ${m.source})`
@@ -86,9 +122,15 @@ export class PromptBuilder {
           ].join("\n")
         : "RECALLED LONG-TERM MEMORIES: None retrieved for this turn.";
 
-    const systemPrompt = [baseSafety, relationshipTemplate, sliderBlock, memoryBlock].join(
-      "\n\n---\n\n"
-    );
+    const systemPrompt = [
+      baseSafety,
+      relationshipTemplate,
+      persona.soulPrompt ? persona.soulPrompt : sliderBlock,
+      skillBlocks ? `ACTIVE SKILLS:\n${skillBlocks}` : "",
+      memoryBlock,
+    ]
+      .filter(Boolean)
+      .join("\n\n---\n\n");
 
     const historyMessages: ChatPromptMessage[] = recentMessages.slice(-14).map((m) => ({
       role: m.sender === "user" ? "user" : "assistant",

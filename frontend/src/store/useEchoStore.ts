@@ -28,7 +28,7 @@ export type RailSection =
   | "personas"
   | "files";
 
-export type InspectorTab = "activity" | "voice" | "memory" | "files";
+export type InspectorTab = "activity" | "soul" | "voice" | "memory" | "files";
 
 export type MobileScreen = "list" | "chat" | "memories" | "calls" | "profile";
 
@@ -205,6 +205,18 @@ interface EchoStoreState {
     name: string;
     relationship: RelationshipType;
     catchphrase?: string;
+    petName?: string;
+    languageScript?: "roman-hinglish" | "devanagari" | "english";
+    description?: string;
+    skills?: string[];
+    voiceNoteReplies?: boolean;
+    initialMemories?: Array<{
+      content: string;
+      type?: "episodic" | "semantic" | "emotional" | "relational" | "procedural";
+      category?: "preference" | "event" | "person" | "habit";
+      importanceScore?: number;
+      emotionTag?: string;
+    }>;
     avatarUrl?: string;
     appearance?: Persona["appearance"];
     traits?: Persona["traits"];
@@ -258,6 +270,7 @@ interface EchoStoreState {
 }
 
 const STREAM_TEMP_ID_PREFIX = "streaming-";
+let bootstrapInFlight: Promise<void> | null = null;
 
 function handleApiFailure(
   err: unknown,
@@ -332,8 +345,22 @@ export const useEchoStore = create<EchoStoreState>()(
           } else if (event === "chat:complete") {
             const personaId = String(data.personaId ?? "");
             const serverMsg = data.message as ChatMessage | undefined;
+            const recalledMemories = Array.isArray(data.recalledMemories)
+              ? (data.recalledMemories as Array<{ id: string; content: string; source: string }>)
+              : undefined;
             const tempId = `${STREAM_TEMP_ID_PREFIX}${personaId}`;
             if (serverMsg) {
+              const mergedMsg: ChatMessage = {
+                ...serverMsg,
+                ...(recalledMemories && recalledMemories.length > 0
+                  ? {
+                      recalledCount: recalledMemories.length,
+                      recalledMemories,
+                      recalledMemory: serverMsg.recalledMemory ?? recalledMemories[0].content,
+                      recalledSource: serverMsg.recalledSource ?? recalledMemories[0].source,
+                    }
+                  : {}),
+              };
               set((s) => ({
                 isTyping: false,
                 streamingMessageId: null,
@@ -343,7 +370,7 @@ export const useEchoStore = create<EchoStoreState>()(
                   const filtered = p.messages.filter((m) => m.id !== tempId);
                   return {
                     ...p,
-                    messages: dedupeMessages([...filtered, serverMsg]),
+                    messages: dedupeMessages([...filtered, mergedMsg]),
                   };
                 }),
               }));
@@ -439,24 +466,35 @@ export const useEchoStore = create<EchoStoreState>()(
         clearAuthError: () => set({ authError: null }),
 
         bootstrapSession: async () => {
-          set({ authStatus: "loading", authError: null });
-          try {
-            const refreshed = await echoApi.refreshToken();
-            set({
-              authStatus: "authenticated",
-              authUser: refreshed.user,
-            });
-            await get().loadAllData();
-            connectRealtime();
-          } catch {
-            echoApi.setAccessToken(null);
-            set({
-              authStatus: "unauthenticated",
-              authUser: null,
-              personas: [],
-              userSettings: null,
-            });
+          if (bootstrapInFlight) {
+            return bootstrapInFlight;
           }
+          if (get().authStatus === "authenticated" && echoApi.getAccessToken()) {
+            return;
+          }
+          bootstrapInFlight = (async () => {
+            set({ authStatus: "loading", authError: null });
+            try {
+              const refreshed = await echoApi.refreshToken();
+              set({
+                authStatus: "authenticated",
+                authUser: refreshed.user,
+              });
+              await get().loadAllData();
+              connectRealtime();
+            } catch {
+              echoApi.setAccessToken(null);
+              set({
+                authStatus: "unauthenticated",
+                authUser: null,
+                personas: [],
+                userSettings: null,
+              });
+            } finally {
+              bootstrapInFlight = null;
+            }
+          })();
+          return bootstrapInFlight;
         },
 
         login: async (email, password) => {
